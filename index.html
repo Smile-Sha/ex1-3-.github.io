@@ -1,0 +1,3257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>欢迎参加实验！</title>
+    <script src="https://unpkg.com/jspsych@latest"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-html-keyboard-response@latest"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-image-keyboard-response@latest"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-preload@latest"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-iat-html@latest"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-html-button-response@latest"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-survey-multi-choice@latest"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-survey-html-form@latest"></script>
+    <link href="https://unpkg.com/jspsych@latest/css/jspsych.css" rel="stylesheet" type="text/css" />
+</head>
+<body>    
+</body>
+
+<script>
+    var jsPsych = initJsPsych({
+        on_finish: function() {
+        var demographics_data = jsPsych.data.get().filter({task: 'demographics'}).values(); 
+        var sub = demographics_data.find(d => d.varname === 'sub').response; 
+        var gender_value = demographics_data.find(d => d.varname === 'gender').response; 
+        var age = demographics_data.find(d => d.varname === 'age').response.Q0; 
+        jsPsych.data.addProperties({sub: sub, gender: gender_value, age: age}); 
+        jsPsych.data.displayData(); 
+        jsPsych.data.get().localSave('csv', 'data.csv'); 
+      }
+    });
+
+    // 全局变量存储用户数据
+    var userTravelData = {};
+    var userFinanceData = {};
+    
+
+    // 添加解释启动分组变量（随机分配）
+    var explanationGroup = Math.random() < 0.5 ? 'high' : 'low'; // 50%概率分配高水平或低水平组
+    console.log("解释启动分组:", explanationGroup);
+
+// =============== 被试变量 ===============
+       var Sub = {
+    type: jsPsychSurveyHtmlForm, 
+    preamble: '<p style="font-size: 26px; font-weight: bold;">请输入你的编号</p>', 
+    post_trial_gap: 500,
+    html: `
+        <p><input name="Q0" type="number" min="1" required
+        style="width:150px; height:45px; font-size: 20px; padding: 10px; border: 2px solid #ccc; border-radius: 5px;"/></p>`, 
+    button_label: '继续', 
+    data: {task: 'demographics', varname: 'sub'}, 
+    };
+
+    var Gender = {
+      type: jsPsychHtmlButtonResponse,
+      stimulus: '<p style="font-size: 26px; font-weight: bold; margin-bottom: 30px;">请选择性别</p>',
+      choices: ['<span style="font-size: 24px;">男</span>', 
+                '<span style="font-size: 24px;">女</span>'],
+      post_trial_gap: 500,
+      data: {task:'demographics',varname:'gender'},
+      on_finish: function(data){
+        if(data.button_pressed == 0){
+          data.gender='male';
+        }else{
+          data.gender='female';
+        }
+      }
+    };
+
+    var Age = {
+      type: jsPsychSurveyHtmlForm,
+      preamble: '<p style="font-size: 26px; font-weight: bold;">请输入你的年龄</p>',
+      post_trial_gap: 500,
+      html: `
+      <p><input name="Q0" type="number" placeholder="18~100" min="18" max="100" 
+        oninput="if(value.length>2)value=value.slice(0,2);" required
+        style="width:150px; height:45px; font-size: 20px; padding: 10px; border: 2px solid #ccc; border-radius: 5px;"/></p>`,
+      button_label: '继续',
+      data: {task:'demographics',varname:'age'},
+    };
+
+
+// =============== 第一部分：理财情境（AI专家） ===============
+
+// 1. AI理财专家速度评估量表
+var scale1_finance_ai = {
+    type: jsPsychSurveyHtmlForm,
+    preamble: `
+        <div style="max-width: 800px; margin: 0 auto; padding-top: 40px; padding-bottom: 30px;">
+            <p style="font-size: 20px; line-height: 1.6; color: #333; text-align: center; margin-bottom: 10px;">
+                假设你上网获取理财建议，你会和<b style="color:#8B4513; font-weight:bold">AI理财专家</b>对话。
+            </p>
+            <p style="font-size: 20px; line-height: 1.6; color: blue; text-align: center; margin-bottom: 10px;">
+                <b>AI理财专家是一个聪明的电脑程序，它学习了海量的金融知识，能瞬间分析市场数据，为您提供个性化的投资建议，并且24小时在线，随时准备回答您的问题。</b>
+            </p>
+            <p style="font-size: 20px; line-height: 1.6; color: #333; text-align: center; margin-top: 10px;">
+                我们想知道你认为AI理财专家的分析速度会有多快。
+            </p>
+        </div>
+
+        <!-- 说明文字 -->
+        <div style="max-width: 600px; margin: 0 auto 40px auto; padding: 20px; background: #FAF0E6; border-radius: 10px; text-align: center;">
+            <p style="margin: 0; font-size: 16px; color: #8B4513; line-height: 1.6;">
+                💡 请根据你对<b style="color:#8B4513; font-weight:bold">AI理财专家</b>分析速度的主观感受进行评分，<br>
+                1表示非常慢，7表示非常快
+            </p>
+        </div>
+    `,
+    html: `
+        <div style="max-width: 800px; margin: 0 auto; padding: 0 20px;">
+            <!-- 问题1: 处理速度 -->
+            <div style="margin-bottom: 50px;">
+                <p style="font-size: 20px; font-weight: bold; color: #333; margin-bottom: 20px; text-align: center;">处理速度</p>
+                
+                <div style="text-align: center; margin-bottom: 15px;">
+                    <div style="display: flex; justify-content: space-between; max-width: 600px; margin: 0 auto;">
+                        <span style="font-size: 16px; color: #666;">非常慢</span>
+                        <span style="font-size: 16px; color: #666;">非常快</span>
+                    </div>
+                </div>
+                
+                <div style="text-align: center;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; max-width: 600px; margin: 0 auto;">
+                        <!-- 7点Likert量表 -->
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q1_finance_ai" id="speed1_finance_ai_1" value="1" required>
+                            <label for="speed1_finance_ai_1" style="margin-top: 8px; font-size: 18px; font-weight: bold;">1</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q1_finance_ai" id="speed1_finance_ai_2" value="2">
+                            <label for="speed1_finance_ai_2" style="margin-top: 8px; font-size: 18px; font-weight: bold;">2</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q1_finance_ai" id="speed1_finance_ai_3" value="3">
+                            <label for="speed1_finance_ai_3" style="margin-top: 8px; font-size: 18px; font-weight: bold;">3</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q1_finance_ai" id="speed1_finance_ai_4" value="4">
+                            <label for="speed1_finance_ai_4" style="margin-top: 8px; font-size: 18px; font-weight: bold;">4</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q1_finance_ai" id="speed1_finance_ai_5" value="5">
+                            <label for="speed1_finance_ai_5" style="margin-top: 8px; font-size: 18px; font-weight: bold;">5</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q1_finance_ai" id="speed1_finance_ai_6" value="6">
+                            <label for="speed1_finance_ai_6" style="margin-top: 8px; font-size: 18px; font-weight: bold;">6</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q1_finance_ai" id="speed1_finance_ai_7" value="7">
+                            <label for="speed1_finance_ai_7" style="margin-top: 8px; font-size: 18px; font-weight: bold;">7</label>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 视觉辅助线 -->
+                <div style="max-width: 580px; margin: 10px auto 20px auto; position: relative; height: 3px;">
+                    <div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(to right, #8B4513, #D2691E); border-radius: 2px;"></div>
+                </div>
+            </div>
+            
+            <!-- 问题2: 计算速度 -->
+            <div style="margin-bottom: 50px;">
+                <p style="font-size: 20px; font-weight: bold; color: #333; margin-bottom: 20px; text-align: center;">计算速度</p>
+                
+                <div style="text-align: center; margin-bottom: 15px;">
+                    <div style="display: flex; justify-content: space-between; max-width: 600px; margin: 0 auto;">
+                        <span style="font-size: 16px; color: #666;">非常慢</span>
+                        <span style="font-size: 16px; color: #666;">非常快</span>
+                    </div>
+                </div>
+                
+                <div style="text-align: center;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; max-width: 600px; margin: 0 auto;">
+                        <!-- 7点Likert量表 -->
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q2_finance_ai" id="speed2_finance_ai_1" value="1" required>
+                            <label for="speed2_finance_ai_1" style="margin-top: 8px; font-size: 18px; font-weight: bold;">1</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q2_finance_ai" id="speed2_finance_ai_2" value="2">
+                            <label for="speed2_finance_ai_2" style="margin-top: 8px; font-size: 18px; font-weight: bold;">2</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q2_finance_ai" id="speed2_finance_ai_3" value="3">
+                            <label for="speed2_finance_ai_3" style="margin-top: 8px; font-size: 18px; font-weight: bold;">3</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q2_finance_ai" id="speed2_finance_ai_4" value="4">
+                            <label for="speed2_finance_ai_4" style="margin-top: 8px; font-size: 18px; font-weight: bold;">4</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q2_finance_ai" id="speed2_finance_ai_5" value="5">
+                            <label for="speed2_finance_ai_5" style="margin-top: 8px; font-size: 18px; font-weight: bold;">5</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q2_finance_ai" id="speed2_finance_ai_6" value="6">
+                            <label for="speed2_finance_ai_6" style="margin-top: 8px; font-size: 18px; font-weight: bold;">6</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q2_finance_ai" id="speed2_finance_ai_7" value="7">
+                            <label for="speed2_finance_ai_7" style="margin-top: 8px; font-size: 18px; font-weight: bold;">7</label>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 视觉辅助线 -->
+                <div style="max-width: 580px; margin: 10px auto 20px auto; position: relative; height: 3px;">
+                    <div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(to right, #8B4513, #D2691E); border-radius: 2px;"></div>
+                </div>
+            </div>
+            
+            <!-- 问题3: 推荐速度 -->
+            <div style="margin-bottom: 50px;">
+                <p style="font-size: 20px; font-weight: bold; color: #333; margin-bottom: 20px; text-align: center;">推荐速度</p>
+                
+                <div style="text-align: center; margin-bottom: 15px;">
+                    <div style="display: flex; justify-content: space-between; max-width: 600px; margin: 0 auto;">
+                        <span style="font-size: 16px; color: #666;">非常慢</span>
+                        <span style="font-size: 16px; color: #666;">非常快</span>
+                    </div>
+                </div>
+                
+                <div style="text-align: center;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; max-width: 600px; margin: 0 auto;">
+                        <!-- 7点Likert量表 -->
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q3_finance_ai" id="speed3_finance_ai_1" value="1" required>
+                            <label for="speed3_finance_ai_1" style="margin-top: 8px; font-size: 18px; font-weight: bold;">1</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q3_finance_ai" id="speed3_finance_ai_2" value="2">
+                            <label for="speed3_finance_ai_2" style="margin-top: 8px; font-size: 18px; font-weight: bold;">2</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q3_finance_ai" id="speed3_finance_ai_3" value="3">
+                            <label for="speed3_finance_ai_3" style="margin-top: 8px; font-size: 18px; font-weight: bold;">3</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q3_finance_ai" id="speed3_finance_ai_4" value="4">
+                            <label for="speed3_finance_ai_4" style="margin-top: 8px; font-size: 18px; font-weight: bold;">4</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q3_finance_ai" id="speed3_finance_ai_5" value="5">
+                            <label for="speed3_finance_ai_5" style="margin-top: 8px; font-size: 18px; font-weight: bold;">5</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q3_finance_ai" id="speed3_finance_ai_6" value="6">
+                            <label for="speed3_finance_ai_6" style="margin-top: 8px; font-size: 18px; font-weight: bold;">6</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q3_finance_ai" id="speed3_finance_ai_7" value="7">
+                            <label for="speed3_finance_ai_7" style="margin-top: 8px; font-size: 18px; font-weight: bold;">7</label>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 视觉辅助线 -->
+                <div style="max-width: 580px; margin: 10px auto 20px auto; position: relative; height: 3px;">
+                    <div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(to right, #8B4513, #D2691E); border-radius: 2px;"></div>
+                </div>
+            </div>
+        </div>
+    `,
+    button_label: '继续',
+    data: {task: 'scale1_finance_ai', varname: 'scale1_finance_ai'}, 
+    on_load: function() {
+        setTimeout(() => {
+            const speed1Radios = document.querySelectorAll('input[name="Q1_finance_ai"]');
+            speed1Radios.forEach(radio => {
+                radio.addEventListener('click', function() {
+                    document.querySelectorAll('input[name="Q1_finance_ai"] + label').forEach(label => {
+                        label.style.color = '#333';
+                        label.style.fontWeight = 'bold';
+                        label.style.transform = 'scale(1)';
+                    });
+                    
+                    const selectedLabel = document.querySelector(`label[for="${this.id}"]`);
+                    if (selectedLabel) {
+                        selectedLabel.style.color = '#8B4513';
+                        selectedLabel.style.transform = 'scale(1.2)';
+                    }
+                });
+            });
+            
+            const speed2Radios = document.querySelectorAll('input[name="Q2_finance_ai"]');
+            speed2Radios.forEach(radio => {
+                radio.addEventListener('click', function() {
+                    document.querySelectorAll('input[name="Q2_finance_ai"] + label').forEach(label => {
+                        label.style.color = '#333';
+                        label.style.fontWeight = 'bold';
+                        label.style.transform = 'scale(1)';
+                    });
+                    
+                    const selectedLabel = document.querySelector(`label[for="${this.id}"]`);
+                    if (selectedLabel) {
+                        selectedLabel.style.color = '#8B4513';
+                        selectedLabel.style.transform = 'scale(1.2)';
+                    }
+                });
+            });
+            
+            const speed3Radios = document.querySelectorAll('input[name="Q3_finance_ai"]');
+            speed3Radios.forEach(radio => {
+                radio.addEventListener('click', function() {
+                    document.querySelectorAll('input[name="Q3_finance_ai"] + label').forEach(label => {
+                        label.style.color = '#333';
+                        label.style.fontWeight = 'bold';
+                        label.style.transform = 'scale(1)';
+                    });
+                    
+                    const selectedLabel = document.querySelector(`label[for="${this.id}"]`);
+                    if (selectedLabel) {
+                        selectedLabel.style.color = '#8B4513';
+                        selectedLabel.style.transform = 'scale(1.2)';
+                    }
+                });
+            });
+        }, 100);
+    }
+};
+
+// 2. 理财情境指导语（AI）
+var instructions_finance_ai = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `
+        <div style="max-width: 800px; margin: 0 auto; padding: 50px 20px; text-align: center;">
+            <p style="font-size: 24px; line-height: 1.4; color: #2c3e50; margin-bottom: 30px; font-weight: 500;">
+                请你想象一下，你正在规划个人理财和投资。
+            </p>
+            <div style="background: #f8f9fa; padding: 25px; border-radius: 10px; margin: 30px auto 40px auto; max-width: 700px; border-left: 4px solid #8B4513;">
+                <p style="font-size: 24px; line-height: 1.4; color: #2c3e50; margin: 0; font-weight: 500;">
+                    你访问了一个专业的理财平台——<span style="font-weight: bold; color: #8B4513;">FinSmart.com</span>，并寻求了<b style="color:#D2691E; font-weight:bold">AI理财专家</b>的帮助。
+                </p>
+            </div>
+            <p style="font-size: 22px; line-height: 1.4; color: #7f8c8d; margin-bottom: 40px; font-weight: 500;">
+                如果你已理解，请按键继续。
+            </p>
+        </div>
+    `,
+    choices: ['继续 (<span id="countdown11"></span>)'],
+    data: { 
+        task: 'instructions_finance_ai'
+    },
+    on_start: function() {
+        this.startTime = Date.now();
+    },
+    on_load: function() {
+        let countdown = 5; 
+        let button = document.querySelector("button");
+        button.disabled = true; 
+        document.getElementById("countdown11").textContent = countdown; 
+
+        const interval = setInterval(() => {
+            countdown -= 1;
+            if (countdown >= 0) {
+                document.getElementById("countdown11").textContent = countdown;
+            }
+            if (countdown === 0) {
+                clearInterval(interval);
+                button.disabled = false; 
+            }
+        }, 1000);
+        
+        setTimeout(() => {
+            if (button) {
+                button.style.fontSize = '22px';
+                button.style.padding = '18px 40px';
+                button.style.fontWeight = 'bold';
+                button.style.minHeight = '60px';
+                button.style.minWidth = '180px';
+                button.style.background = 'linear-gradient(135deg, #8B4513, #D2691E)';
+                button.style.color = 'white';
+                button.style.border = 'none';
+                button.style.borderRadius = '8px';
+                button.style.boxShadow = '0 4px 15px rgba(139, 69, 19, 0.3)';
+                button.style.transition = 'all 0.3s ease';
+                button.style.cursor = 'pointer';
+                
+                button.addEventListener('mouseenter', function() {
+                    this.style.transform = 'translateY(-2px)';
+                    this.style.boxShadow = '0 6px 20px rgba(139, 69, 19, 0.4)';
+                });
+                
+                button.addEventListener('mouseleave', function() {
+                    this.style.transform = 'translateY(0)';
+                    this.style.boxShadow = '0 4px 15px rgba(139, 69, 19, 0.3)';
+                });
+            }
+        }, 100);
+    },
+};
+
+// 3. FINSMART理财平台页面（AI）
+var scenario_finance_ai = {
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: `
+        <div class="container" style="width: 100%; height: 100vh; background: linear-gradient(135deg, #F8F8FF 0%, #F5F5F5 100%); font-family: 'Microsoft YaHei', 'Segoe UI', sans-serif;">
+            <!-- 顶部导航栏 -->
+            <div style="background: #2C3E50; color: white; padding: 15px 40px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
+                <div style="display: flex; justify-content: space-between; align-items: center; max-width: 1400px; margin: 0 auto;">
+                    <div style="display: flex; align-items: center; gap: 15px;">
+                        <div style="width: 40px; height: 40px; background: #E67E22; border-radius: 8px; display: flex; align-items: center; justify-content: center;">
+                            <span style="font-size: 20px; font-weight: bold;">F$</span>
+                        </div>
+                        <div>
+                            <h1 style="margin: 0; font-size: 24px; font-weight: 700;">FinSmart智财通</h1>
+                            <p style="margin: 2px 0 0 0; font-size: 12px; opacity: 0.8;">专业财富管理平台</p>
+                        </div>
+                    </div>
+                    
+                    <div style="display: flex; align-items: center; gap: 30px;">
+                        <nav style="display: flex; gap: 25px;">
+                            <a href="#" style="color: white; text-decoration: none; font-size: 15px; font-weight: 500; padding: 8px 12px; border-radius: 4px; transition: background 0.2s;">仪表板</a>
+                            <a href="#" style="color: white; text-decoration: none; font-size: 15px; font-weight: 500; padding: 8px 12px; border-radius: 4px; transition: background 0.2s;">投资组合</a>
+                            <a href="#" style="background: #E67E22; color: white; text-decoration: none; font-size: 15px; font-weight: 500; padding: 8px 16px; border-radius: 4px;">AI顾问</a>
+                            <a href="#" style="color: white; text-decoration: none; font-size: 15px; font-weight: 500; padding: 8px 12px; border-radius: 4px; transition: background 0.2s;">市场动态</a>
+                            <a href="#" style="color: white; text-decoration: none; font-size: 15px; font-weight: 500; padding: 8px 12px; border-radius: 4px; transition: background 0.2s;">投资洞察</a>
+                        </nav>
+                        
+                        <div style="display: flex; align-items: center; gap: 15px;">
+                            <div style="width: 40px; height: 40px; border-radius: 50%; background: #34495E; display: flex; align-items: center; justify-content: center;">
+                                <span style="font-size: 18px;">👤</span>
+                            </div>
+                            <div style="font-size: 14px;">
+                                <div style="font-weight: 600;">客户中心</div>
+                                <div style="opacity: 0.8;">欢迎回来</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 主内容区域 - 专业仪表板布局 -->
+            <div style="max-width: 1400px; margin: 0 auto; padding: 30px 40px;">
+                <!-- 顶部欢迎区域 -->
+                <div style="margin-bottom: 30px;">
+                    <h2 style="margin: 0 0 10px 0; font-size: 28px; color: #2C3E50;">智能财富顾问服务</h2>
+                    <p style="margin: 0; color: #7F8C8D; font-size: 16px;">由AI驱动的个性化财务规划和投资解决方案</p>
+                </div>
+                
+                <!-- 主要内容网格 -->
+                <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 30px;">
+                    <!-- 左侧主要区域 -->
+                    <div>
+                        <!-- AI咨询卡片 -->
+                        <div style="background: white; border-radius: 12px; padding: 30px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); margin-bottom: 25px;">
+                            <div style="display: flex; align-items: flex-start; gap: 25px; margin-bottom: 25px;">
+                                <div style="width: 80px; height: 80px; background: linear-gradient(135deg, #6e8efb, #a777e3); border-radius: 12px; display: flex; align-items: center; justify-content: center;">
+                                    <span style="font-size: 36px; color: white;">🤖</span>
+                                </div>
+                                <div style="flex: 1;">
+                                    <h3 style="margin: 0 0 10px 0; font-size: 22px; color: #2C3E50;">AI智能投资顾问</h3>
+                                    <p style="margin: 0 0 15px 0; color: #7F8C8D; font-size: 16px; line-height: 1.5;">
+                                        基于深度学习和大数据分析，为您提供实时的个性化投资策略和财富管理方案。
+                                    </p>
+                                    <div style="display: flex; gap: 15px;">
+                                        <div style="background: #E8F6F3; padding: 8px 15px; border-radius: 20px; font-size: 14px; color: #16A085; font-weight: 500;">
+                                            ⚡ 毫秒级响应
+                                        </div>
+                                        <div style="background: #FEF9E7; padding: 8px 15px; border-radius: 20px; font-size: 14px; color: #D68910; font-weight: 500;">
+                                            📊 海量数据分析
+                                        </div>
+                                        <div style="background: #F4ECF7; padding: 8px 15px; border-radius: 20px; font-size: 14px; color: #8E44AD; font-weight: 500;">
+                                            🎯 精准匹配
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div style="border-top: 1px solid #ECF0F1; padding-top: 20px;">
+                                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;">
+                                    <div style="text-align: center;">
+                                        <div style="font-size: 24px; font-weight: 700; color: #2C3E50;">10M+</div>
+                                        <div style="font-size: 14px; color: #7F8C8D;">数据点分析</div>
+                                    </div>
+                                    <div style="text-align: center;">
+                                        <div style="font-size: 24px; font-weight: 700; color: #2C3E50;">24/7</div>
+                                        <div style="font-size: 14px; color: #7F8C8D;">全天候服务</div>
+                                    </div>
+                                    <div style="text-align: center;">
+                                        <div style="font-size: 24px; font-weight: 700; color: #2C3E50;">98%</div>
+                                        <div style="font-size: 14px; color: #7F8C8D;">推荐准确率</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 市场概览 -->
+                        <div style="background: white; border-radius: 12px; padding: 25px; box-shadow: 0 4px 20px rgba(0,0,0,0.08);">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                                <h3 style="margin: 0; font-size: 18px; color: #2C3E50;">市场概览</h3>
+                                <div style="font-size: 14px; color: #7F8C8D;">实时数据</div>
+                            </div>
+                            
+                            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px;">
+                                <div style="background: #F8F9FA; padding: 15px; border-radius: 8px;">
+                                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                                        <div style="font-size: 14px; color: #7F8C8D;">标普500</div>
+                                        <div style="color: #27AE60; font-weight: 600; font-size: 14px;">+1.25%</div>
+                                    </div>
+                                    <div style="font-size: 20px; font-weight: 700; color: #2C3E50;">4,567.89</div>
+                                </div>
+                                
+                                <div style="background: #F8F9FA; padding: 15px; border-radius: 8px;">
+                                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                                        <div style="font-size: 14px; color: #7F8C8D;">纳斯达克</div>
+                                        <div style="color: #27AE60; font-weight: 600; font-size: 14px;">+2.15%</div>
+                                    </div>
+                                    <div style="font-size: 20px; font-weight: 700; color: #2C3E50;">14,256.34</div>
+                                </div>
+                                
+                                <div style="background: #F8F9FA; padding: 15px; border-radius: 8px;">
+                                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                                        <div style="font-size: 14px; color: #7F8C8D;">黄金价格</div>
+                                        <div style="color: #27AE60; font-weight: 600; font-size: 14px;">+0.85%</div>
+                                    </div>
+                                    <div style="font-size: 20px; font-weight: 700; color: #2C3E50;">$1,956.40</div>
+                                </div>
+                                
+                                <div style="background: #F8F9FA; padding: 15px; border-radius: 8px;">
+                                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                                        <div style="font-size: 14px; color: #7F8C8D;">10年期国债</div>
+                                        <div style="color: #E74C3C; font-weight: 600; font-size: 14px;">-0.12%</div>
+                                    </div>
+                                    <div style="font-size: 20px; font-weight: 700; color: #2C3E50;">3.85%</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 右侧边栏 -->
+                    <div>
+                        <!-- AI咨询优势 -->
+                        <div style="background: linear-gradient(135deg, #2C3E50, #34495E); border-radius: 12px; padding: 25px; color: white; margin-bottom: 25px;">
+                            <h3 style="margin: 0 0 15px 0; font-size: 18px;">AI咨询优势</h3>
+                            <p style="margin: 0 0 20px 0; opacity: 0.9; font-size: 14px; line-height: 1.5;">
+                                24/7实时响应，基于数百万数据点的精准分析
+                            </p>
+                            <button style="background: #E67E22; color: white; border: none; padding: 12px 25px; border-radius: 6px; font-size: 15px; font-weight: 600; width: 100%; cursor: pointer;">
+                                开始AI咨询
+                            </button>
+                        </div>
+                        
+                        <!-- AI推荐策略 -->
+                        <div style="background: white; border-radius: 12px; padding: 25px; box-shadow: 0 4px 20px rgba(0,0,0,0.08);">
+                            <h3 style="margin: 0 0 20px 0; font-size: 18px; color: #2C3E50;">AI推荐策略</h3>
+                            
+                            <div style="display: flex; flex-direction: column; gap: 15px;">
+                                <div style="display: flex; align-items: center; gap: 15px; padding: 15px; background: #F8F9FA; border-radius: 8px;">
+                                    <div style="width: 40px; height: 40px; background: #3498DB; border-radius: 8px; display: flex; align-items: center; justify-content: center;">
+                                        <span style="color: white; font-size: 18px;">📈</span>
+                                    </div>
+                                    <div>
+                                        <div style="font-size: 15px; font-weight: 600; color: #2C3E50;">AI成长型策略</div>
+                                        <div style="font-size: 13px; color: #7F8C8D;">高潜力股票智能筛选</div>
+                                    </div>
+                                </div>
+                                
+                                <div style="display: flex; align-items: center; gap: 15px; padding: 15px; background: #F8F9FA; border-radius: 8px;">
+                                    <div style="width: 40px; height: 40px; background: #27AE60; border-radius: 8px; display: flex; align-items: center; justify-content: center;">
+                                        <span style="color: white; font-size: 18px;">⚖️</span>
+                                    </div>
+                                    <div>
+                                        <div style="font-size: 15px; font-weight: 600; color: #2C3E50;">AI平衡型组合</div>
+                                        <div style="font-size: 13px; color: #7F8C8D;">智能风险管理的投资方法</div>
+                                    </div>
+                                </div>
+                                
+                                <div style="display: flex; align-items: center; gap: 15px; padding: 15px; background: #F8F9FA; border-radius: 8px;">
+                                    <div style="width: 40px; height: 40px; background: #8E44AD; border-radius: 8px; display: flex; align-items: center; justify-content: center;">
+                                        <span style="color: white; font-size: 18px;">🛡️</span>
+                                    </div>
+                                    <div>
+                                        <div style="font-size: 15px; font-weight: 600; color: #2C3E50;">AI保守型方案</div>
+                                        <div style="font-size: 13px; color: #7F8C8D;">稳定收益优化</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 底部数据展示 -->
+                <div style="margin-top: 30px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 25px;">
+                    <div style="background: white; border-radius: 12px; padding: 25px; box-shadow: 0 4px 20px rgba(0,0,0,0.08);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                            <h4 style="margin: 0; font-size: 16px; color: #2C3E50;">客户资产</h4>
+                            <div style="color: #27AE60; font-size: 14px; font-weight: 600;">+12.5%</div>
+                        </div>
+                        <div style="font-size: 28px; font-weight: 700; color: #2C3E50;">$4.2B</div>
+                        <div style="font-size: 14px; color: #7F8C8D;">管理资产规模</div>
+                    </div>
+                    
+                    <div style="background: white; border-radius: 12px; padding: 25px; box-shadow: 0 4px 20px rgba(0,0,0,0.08);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                            <h4 style="margin: 0; font-size: 16px; color: #2C3E50;">AI模型</h4>
+                            <div style="color: #3498DB; font-size: 14px; font-weight: 600;">50+</div>
+                        </div>
+                        <div style="font-size: 28px; font-weight: 700; color: #2C3E50;">深度学习</div>
+                        <div style="font-size: 14px; color: #7F8C8D;">神经网络模型</div>
+                    </div>
+                    
+                    <div style="background: white; border-radius: 12px; padding: 25px; box-shadow: 0 4px 20px rgba(0,0,0,0.08);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                            <h4 style="margin: 0; font-size: 16px; color: #2C3E50;">准确率</h4>
+                            <div style="color: #E74C3C; font-size: 14px; font-weight: 600;">98.2%</div>
+                        </div>
+                        <div style="font-size: 28px; font-weight: 700; color: #2C3E50;">AI推荐</div>
+                        <div style="font-size: 14px; color: #7F8C8D;">匹配准确率</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 页脚 -->
+            <div style="background: #2C3E50; color: #95A5A6; padding: 25px 40px; margin-top: 40px;">
+                <div style="max-width: 1400px; margin: 0 auto;">
+                    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 30px;">
+                        <div>
+                            <div style="font-weight: 700; color: white; margin-bottom: 15px; font-size: 16px;">FinSmart智财通</div>
+                            <div style="font-size: 14px; line-height: 1.6;">自2008年起提供专业财富管理和财务顾问服务。</div>
+                        </div>
+                        
+                        <div>
+                            <div style="font-weight: 700; color: white; margin-bottom: 15px; font-size: 16px;">AI服务</div>
+                            <div style="display: flex; flex-direction: column; gap: 8px; font-size: 14px;">
+                                <a href="#" style="color: #95A5A6; text-decoration: none;">AI投资管理</a>
+                                <a href="#" style="color: #95A5A6; text-decoration: none;">AI退休规划</a>
+                                <a href="#" style="color: #95A5A6; text-decoration: none;">AI税务优化</a>
+                                <a href="#" style="color: #95A5A6; text-decoration: none;">AI遗产规划</a>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <div style="font-weight: 700; color: white; margin-bottom: 15px; font-size: 16px;">联系我们</div>
+                            <div style="display: flex; flex-direction: column; gap: 8px; font-size: 14px;">
+                                <div>📞 +1 (555) 123-4567</div>
+                                <div>✉️ ai@finsmart.com</div>
+                                <div>📍 华尔街456号，纽约</div>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <div style="font-weight: 700; color: white; margin-bottom: 15px; font-size: 16px;">监管信息</div>
+                            <div style="font-size: 12px; line-height: 1.6; color: #7F8C8D;">
+                                FinSmart智财通已在SEC注册。AI顾问服务由FinSmart AI提供，受监管机构监督。
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div style="border-top: 1px solid #34495E; margin-top: 25px; padding-top: 20px; text-align: center; font-size: 13px; color: #7F8C8D;">
+                        © 2023 FinSmart智财通财富管理。保留所有权利。 | 隐私政策 | 服务条款
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <style>
+            .jspsych-display-element {
+                height: 100vh !important;
+                overflow: auto !important;
+            }
+            body {
+                margin: 0;
+                font-family: 'Microsoft YaHei', 'Segoe UI', sans-serif;
+            }
+            ::-webkit-scrollbar {
+                width: 8px;
+            }
+            ::-webkit-scrollbar-track {
+                background: #F5F5F5;
+            }
+            ::-webkit-scrollbar-thumb {
+                background: #BDC3C7;
+                border-radius: 4px;
+            }
+            a:hover {
+                background: rgba(255,255,255,0.1);
+            }
+            button:hover {
+                opacity: 0.9;
+                transform: translateY(-1px);
+            }
+        </style>
+    `,
+    choices: [],
+    trial_duration: 5000,
+    data: { 
+        task: 'scenario_finance_ai',
+        explanation_group: explanationGroup 
+    },
+    post_trial_gap: 300
+};
+
+// 4. AI理财专家聊天消息序列
+var financeAILines = [
+    "您好，我是您的AI理财顾问，我已经学习了超过1000万条金融数据和投资策略。",
+    "感谢您选择FinSmart智能理财服务。",
+    "为了为您量身定制最合适的投资方案，我将分析您的财务状况和投资偏好。"
+];
+
+var financeAIChatTrials = financeAILines.map(function(line, index) {
+    return {
+        type: jsPsychHtmlKeyboardResponse,
+        stimulus: function() {
+            var visibleLines = financeAILines.slice(0, index + 1);
+            
+            var messagesHTML = '';
+            for (var i = 0; i < visibleLines.length; i++) {
+                var messageLine = visibleLines[i];
+                var isCurrentLine = (i === index);
+                
+                messagesHTML += `
+                    <div style="display: flex; align-items: flex-start; margin-bottom: ${i === visibleLines.length - 1 ? '0' : '25px'};">
+                        <div style="flex-shrink: 0; width: 70px; height: 70px; background: linear-gradient(135deg, #6e8efb, #a777e3); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-right: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); overflow: hidden; border: 3px solid #FFF8DC;">
+                            <span style="font-size: 32px; color: white;">🤖</span>
+                        </div>
+                        <div style="background: linear-gradient(135deg, #FAF0E6, #FFF8DC); padding: 22px 28px; border-radius: 22px; border-top-left-radius: 5px; max-width: 70%; box-shadow: 0 3px 12px rgba(0,0,0,0.08); ${isCurrentLine ? 'animation: fadeIn 0.8s ease;' : 'opacity: 0.95;'}">
+                            <p style="margin: 0; font-size: 22px; line-height: 1.6; color: #8B4513;">${messageLine}</p>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            return `
+                <div style="position: relative; width: 100%; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #F8F8FF;">
+                    <div style="max-width: 80%; font-family: 'Microsoft YaHei', sans-serif; transform: translateY(-30px);">
+                        ${messagesHTML}
+                    </div>
+                </div>
+                <style>
+                    @keyframes fadeIn {
+                        from { opacity: 0; transform: translateY(10px); }
+                        to { opacity: 0.95; transform: translateY(0); }
+                    }
+                    .jspsych-display-element {
+                        height: 100vh !important;
+                        display: flex !important;
+                        align-items: center !important;
+                        justify-content: center !important;
+                    }
+                    body {
+                        margin: 0;
+                        overflow: hidden;
+                    }
+                </style>
+            `;
+        },
+        choices: 'NO_KEYS',
+        trial_duration: 4000,
+        data: { 
+            task: 'ai_finance_chat', 
+            message_index: index,
+            explanation_group: explanationGroup
+        }
+    };
+});
+
+var financeAIChatSequence = {
+    timeline: financeAIChatTrials,
+    randomize_order: false
+};
+
+// 5. AI理财专家风险承受能力选择
+var riskToleranceSelectionAI = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `
+        <div style="text-align: center; padding: 30px 20px; max-width: 900px; margin: 0 auto;">
+            <h3 style="color: #8B4513; margin-bottom: 10px; font-size: 24px;">请选择您的投资风险承受能力</h3>
+            <p style="font-size: 18px; color: #7f8c8d; margin-bottom: 40px;">AI理财专家将根据您的选择进行智能匹配</p>
+            
+            <div style="display: grid; grid-template-columns: repeat(1, 1fr); gap: 20px; margin-bottom: 40px;">
+                <div id="option-conservative" class="travel-option" style="background: white; border: 3px solid #e0e0e0; border-radius: 12px; padding: 30px; text-align: center;">
+                    <div style="font-size: 48px; margin-bottom: 20px;">🛡️</div>
+                    <h4 style="color: #2c3e50; margin-bottom: 15px; font-size: 20px;">保守型</h4>
+                    <p style="color: #7f8c8d; font-size: 16px; line-height: 1.5;">不能接受本金损失，追求稳定收益，风险承受能力低</p>
+                </div>
+                
+                <div id="option-balanced" class="travel-option" style="background: white; border: 3px solid #e0e0e0; border-radius: 12px; padding: 30px; text-align: center;">
+                    <div style="font-size: 48px; margin-bottom: 20px;">⚖️</div>
+                    <h4 style="color: #2c3e50; margin-bottom: 15px; font-size: 20px;">平衡型</h4>
+                    <p style="color: #7f8c8d; font-size: 16px; line-height: 1.5;">可接受小幅波动，寻求风险与回报平衡，中等风险承受能力</p>
+                </div>
+                
+                <div id="option-aggressive" class="travel-option" style="background: white; border: 3px solid #e0e0e0; border-radius: 12px; padding: 30px; text-align: center;">
+                    <div style="font-size: 48px; margin-bottom: 20px;">🚀</div>
+                    <h4 style="color: #2c3e50; margin-bottom: 15px; font-size: 20px;">进取型</h4>
+                    <p style="color: #7f8c8d; font-size: 16px; line-height: 1.5;">能承受较高风险，追求较高回报，高风险承受能力</p>
+                </div>
+            </div>
+            
+            <input type="hidden" id="selected-risk-type" value="">
+            
+            <div style="background: #FAF0E6; padding: 20px; border-radius: 10px; margin-bottom: 30px;">
+                <p id="selection-feedback-finance" style="font-size: 18px; color: #8B4513; margin: 0; font-weight: bold;">
+                    请点击上方选项进行选择
+                </p>
+            </div>
+        </div>
+    `,
+    choices: ['继续'],
+    data: { 
+        task: 'risk_tolerance_selection_ai',
+        explanation_group: explanationGroup 
+    },
+    on_load: function() {
+        const options = document.querySelectorAll('.travel-option');
+        const hiddenInput = document.getElementById('selected-risk-type');
+        const feedback = document.getElementById('selection-feedback-finance');
+        
+        options.forEach(option => {
+            option.addEventListener('click', function() {
+                options.forEach(opt => {
+                    opt.classList.remove('selected');
+                    opt.style.borderColor = '#e0e0e0';
+                    opt.style.backgroundColor = 'white';
+                });
+                
+                this.classList.add('selected');
+                this.style.borderColor = '#8B4513';
+                this.style.backgroundColor = '#FAF0E6';
+                
+                let type = '';
+                let typeName = '';
+                
+                if (this.id === 'option-conservative') {
+                    type = 'conservative';
+                    typeName = '保守型';
+                } else if (this.id === 'option-balanced') {
+                    type = 'balanced';
+                    typeName = '平衡型';
+                } else if (this.id === 'option-aggressive') {
+                    type = 'aggressive';
+                    typeName = '进取型';
+                }
+                
+                hiddenInput.value = type;
+                feedback.textContent = `已选择：${typeName}`;
+                feedback.style.color = '#D2691E';
+                
+                userFinanceData.riskTolerance = type;
+                console.log("选择的风险承受能力:", type);
+            });
+        });
+        
+        const continueButton = document.querySelector('.jspsych-btn');
+        if (continueButton) {
+            continueButton.style.fontSize = '18px';
+            continueButton.style.padding = '15px 40px';
+            continueButton.style.background = 'linear-gradient(135deg, #8B4513, #D2691E)';
+            continueButton.style.color = 'white';
+            continueButton.style.border = 'none';
+            continueButton.style.borderRadius = '8px';
+        }
+    },
+    on_finish: function(data) {
+        const selectedType = userFinanceData.riskTolerance;
+        if (!selectedType) {
+            alert('请选择风险承受能力后再继续！');
+            return false;
+        }
+        
+        data.risk_tolerance = selectedType;
+        console.log("风险承受能力已保存:", selectedType);
+    }
+};
+
+// 6. AI理财专家投资期限选择
+var investmentHorizonSelectionAI = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: function() {
+        const riskType = userFinanceData.riskTolerance;
+        const riskNames = {
+            conservative: "保守型",
+            balanced: "平衡型",
+            aggressive: "进取型"
+        };
+        
+        return `
+            <div style="text-align: center; padding: 30px 20px; max-width: 900px; margin: 0 auto;">
+                <h3 style="color: #8B4513; margin-bottom: 10px; font-size: 24px;">请选择您的投资期限</h3>
+                <p style="font-size: 18px; color: #8B4513; margin-bottom: 10px; font-weight: bold;">
+                    风险偏好：${riskNames[riskType] || riskType}
+                </p>
+                <p style="font-size: 16px; color: #7f8c8d; margin-bottom: 40px;">AI理财专家将根据您的期限进行智能优化</p>
+                
+                <div style="display: flex; flex-direction: column; gap: 20px; margin-bottom: 40px;">
+                    <div id="horizon-short" class="travel-option" style="background: white; border: 3px solid #e0e0e0; border-radius: 12px; padding: 25px; text-align: center;">
+                        <div style="display: flex; align-items: center; justify-content: center; gap: 20px;">
+                            <div style="font-size: 36px;">📅</div>
+                            <div style="text-align: left; flex: 1;">
+                                <h4 style="color: #2c3e50; margin-bottom: 10px; font-size: 20px;">短期（1-3年）</h4>
+                                <p style="color: #7f8c8d; font-size: 16px; margin: 0;">近期可能有资金需求，注重投资流动性</p>
+                            </div>
+                            <div style="font-size: 20px; color: #27ae60; font-weight: bold;">短期</div>
+                        </div>
+                    </div>
+                    
+                    <div id="horizon-medium" class="travel-option" style="background: white; border: 3px solid #e0e0e0; border-radius: 12px; padding: 25px; text-align: center;">
+                        <div style="display: flex; align-items: center; justify-content: center; gap: 20px;">
+                            <div style="font-size: 36px;">📆</div>
+                            <div style="text-align: left; flex: 1;">
+                                <h4 style="color: #2c3e50; margin-bottom: 10px; font-size: 20px;">中期（3-5年）</h4>
+                                <p style="color: #7f8c8d; font-size: 16px; margin: 0;">中期财务规划，平衡流动性与收益</p>
+                            </div>
+                            <div style="font-size: 20px; color: #f39c12; font-weight: bold;">中期</div>
+                        </div>
+                    </div>
+                    
+                    <div id="horizon-long" class="travel-option" style="background: white; border: 3px solid #e0e0e0; border-radius: 12px; padding: 25px; text-align: center;">
+                        <div style="display: flex; align-items: center; justify-content: center; gap: 20px;">
+                            <div style="font-size: 36px;">📈</div>
+                            <div style="text-align: left; flex: 1;">
+                                <h4 style="color: #2c3e50; margin-bottom: 10px; font-size: 20px;">长期（5年以上）</h4>
+                                <p style="color: #7f8c8d; font-size: 16px; margin: 0;">长期财富积累，可承受较高市场波动</p>
+                            </div>
+                            <div style="font-size: 20px; color: #e74c3c; font-weight: bold;">长期</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <input type="hidden" id="selected-horizon" value="">
+                
+                <div style="background: #FAF0E6; padding: 20px; border-radius: 10px; margin-bottom: 30px;">
+                    <p id="horizon-feedback" style="font-size: 18px; color: #8B4513; margin: 0; font-weight: bold;">
+                        请点击上方选项选择投资期限
+                    </p>
+                </div>
+            </div>
+        `;
+    },
+    choices: ['继续'],
+    data: { 
+        task: 'investment_horizon_selection_ai',
+        explanation_group: explanationGroup 
+    },
+    on_load: function() {
+        const options = document.querySelectorAll('.travel-option');
+        const hiddenInput = document.getElementById('selected-horizon');
+        const feedback = document.getElementById('horizon-feedback');
+        
+        options.forEach(option => {
+            option.addEventListener('click', function() {
+                options.forEach(opt => {
+                    opt.classList.remove('selected');
+                    opt.style.borderColor = '#e0e0e0';
+                    opt.style.backgroundColor = 'white';
+                });
+                
+                this.classList.add('selected');
+                this.style.borderColor = '#8B4513';
+                this.style.backgroundColor = '#FAF0E6';
+                
+                let horizon = '';
+                let horizonName = '';
+                
+                if (this.id === 'horizon-short') {
+                    horizon = 'short';
+                    horizonName = '短期';
+                } else if (this.id === 'horizon-medium') {
+                    horizon = 'medium';
+                    horizonName = '中期';
+                } else if (this.id === 'horizon-long') {
+                    horizon = 'long';
+                    horizonName = '长期';
+                }
+                
+                hiddenInput.value = horizon;
+                feedback.textContent = `已选择：${horizonName}`;
+                feedback.style.color = '#D2691E';
+                
+                userFinanceData.investmentHorizon = horizon;
+                console.log("选择的投资期限:", horizon);
+            });
+        });
+        
+        const continueButton = document.querySelector('.jspsych-btn');
+        if (continueButton) {
+            continueButton.style.fontSize = '18px';
+            continueButton.style.padding = '15px 40px';
+            continueButton.style.background = 'linear-gradient(135deg, #8B4513, #D2691E)';
+            continueButton.style.color = 'white';
+            continueButton.style.border = 'none';
+            continueButton.style.borderRadius = '8px';
+        }
+    },
+    on_finish: function(data) {
+        const selectedHorizon = userFinanceData.investmentHorizon;
+        if (!selectedHorizon) {
+            alert('请选择投资期限后再继续！');
+            return false;
+        }
+        
+        data.investment_horizon = selectedHorizon;
+        console.log("投资期限已保存:", selectedHorizon);
+    }
+};
+
+// 7. AI理财专家分析引擎
+var financeAIExpert = {
+    investmentOptions: {
+        conservative: [
+            { name: "AI智能国债组合", score: 92, reason: "基于机器学习优化，本金安全，收益稳定", return: "3-4%", risk: "极低" },
+            { name: "AI货币基金管理", score: 88, reason: "智能流动性管理，风险低，适合短期资金", return: "2-3%", risk: "很低" },
+            { name: "AI企业债筛选", score: 85, reason: "算法筛选高等级债券，收益略高，信用风险可控", return: "4-5%", risk: "低" }
+        ],
+        balanced: [
+            { name: "AI蓝筹股组合", score: 90, reason: "智能筛选稳定分红行业龙头，长期增长潜力", return: "6-8%", risk: "中等" },
+            { name: "AI平衡型基金", score: 87, reason: "深度学习股债均衡配置，分散风险，稳健增长", return: "5-7%", risk: "中低" },
+            { name: "AI-REITs精选", score: 84, reason: "智能分析房地产信托，稳定现金流，抗通胀", return: "5-6%", risk: "中低" }
+        ],
+        aggressive: [
+            { name: "AI科技成长股", score: 93, reason: "算法识别高增长潜力股，适合长期投资", return: "10-15%", risk: "高" },
+            { name: "AI主题行业基金", score: 89, reason: "智能聚焦热门行业，专业管理，把握趋势", return: "8-12%", risk: "中高" },
+            { name: "AI新兴市场策略", score: 86, reason: "机器学习分析高增长市场机会，分散地域风险", return: "7-10%", risk: "高" }
+        ]
+    },
+    
+    analyze: function(userData) {
+        var recommendations = [];
+        
+        var riskProfile = userData.riskTolerance;
+        if (this.investmentOptions[riskProfile]) {
+            recommendations = [...this.investmentOptions[riskProfile]]
+                .sort((a, b) => b.score - a.score)
+                .slice(0, 3);
+        }
+        
+        var analysisText = this.generateAnalysis(userData, recommendations);
+        var suitabilityScore = this.calculateSuitabilityScore(userData, recommendations);
+        
+        return {
+            recommendations: recommendations,
+            analysis: analysisText,
+            suitabilityScore: suitabilityScore,
+            investorProfile: this.createInvestorProfile(userData)
+        };
+    },
+    
+    generateAnalysis: function(userData, recommendations) {
+        var analysis = `<h3 style="margin-top: 0; font-size: 20px; color: #8B4513;">📊 AI基于您的财务偏好分析：</h3>`;
+        
+        var riskMap = {
+            conservative: "保守型（注重本金安全）",
+            balanced: "平衡型（风险与收益平衡）",
+            aggressive: "进取型（追求高回报）"
+        };
+        
+        analysis += `<p style="font-size: 16px;"><strong style="color: #8B4513;">风险偏好：</strong>${riskMap[userData.riskTolerance] || userData.riskTolerance}</p>`;
+        
+        var horizonMap = {
+            short: "短期（1-3年）",
+            medium: "中期（3-5年）",
+            long: "长期（5年以上）"
+        };
+        
+        analysis += `<p style="font-size: 16px;"><strong style="color: #8B4513;">投资期限：</strong>${horizonMap[userData.investmentHorizon] || userData.investmentHorizon}</p>`;
+        
+        analysis += `<h3 style="margin-top: 20px; font-size: 20px; color: #8B4513;">💡 AI专业建议：</h3>`;
+        
+        if (userData.riskTolerance === "conservative") {
+            analysis += `<p style="font-size: 16px; background: #FAF0E6; padding: 15px; border-radius: 8px; border-left: 4px solid #8B4513;">
+                AI分析：考虑到您的保守型风险偏好，建议以本金安全为首要考虑，选择国债、定期存款等低风险产品。
+            </p>`;
+        } else if (userData.riskTolerance === "aggressive") {
+            analysis += `<p style="font-size: 16px; background: #FAF0E6; padding: 15px; border-radius: 8px; border-left: 4px solid #8B4513;">
+                AI分析：根据您的进取型风险偏好，建议配置较高比例的权益类资产，享受长期增长潜力。
+            </p>`;
+        }
+        
+        return analysis;
+    },
+    
+    calculateSuitabilityScore: function(userData, recommendations) {
+        var baseScore = 85;
+        return Math.min(Math.max(baseScore, 88), 96);
+    },
+    
+    createInvestorProfile: function(userData) {
+        var profiles = {
+            conservative: "稳健保守型投资者，注重资金安全",
+            balanced: "平衡型投资者，寻求风险与回报的平衡",
+            aggressive: "积极进取型投资者，追求高增长潜力"
+        };
+        
+        return profiles[userData.riskTolerance] || "综合型投资者";
+    }
+};
+
+// 8. AI理财专家分析中（加载界面）
+var financeAIAnalysisTrial = {
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: function() {
+        return `
+            <div style="text-align: center; padding: 60px 20px; background: linear-gradient(135deg, #F8F8FF 0%, #F5F5F5 100%); min-height: 100vh;">
+                <div style="max-width: 800px; margin: 0 auto;">
+                    <h2 style="font-size: 28px; color: #8B4513; margin-bottom: 20px;">AI正在分析您的需求...</h2>
+                    <p style="font-size: 18px; color: #666; margin: 20px 0 30px 0;">正在根据您的风险偏好和财务目标进行深度学习</p>
+                    
+                    <div style="background: white; border-radius: 12px; padding: 30px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); margin-bottom: 30px;">
+                        <div style="display: flex; align-items: center; justify-content: center; gap: 20px; margin-bottom: 25px;">
+                            <div style="width: 60px; height: 60px; background: linear-gradient(135deg, #6e8efb, #a777e3); border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 8px rgba(0,0,0,0.2);">
+                                <span style="font-size: 32px; color: white;">🤖</span>
+                            </div>
+                            <div>
+                                <div style="font-size: 18px; font-weight: 600; color: #2C3E50;">AI智能理财顾问</div>
+                                <div style="font-size: 14px; color: #7F8C8D;">深度学习模型 v2.0</div>
+                            </div>
+                        </div>
+                        
+                        <div style="margin: 25px 0;">
+                            <div style="width: 100%; height: 10px; background: #ECF0F1; border-radius: 5px; overflow: hidden;">
+                                <div id="progress-bar-finance-ai" style="width: 0%; height: 100%; background: linear-gradient(90deg, #6e8efb, #a777e3); border-radius: 5px;"></div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; margin-top: 10px; font-size: 14px; color: #7F8C8D;">
+                                <span>0%</span>
+                                <span id="progress-text-finance-ai">分析中...</span>
+                                <span>100%</span>
+                            </div>
+                        </div>
+                        
+                        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-top: 30px;">
+                            <div style="background: #FAF0E6; padding: 15px; border-radius: 8px; text-align: center;">
+                                <div style="font-size: 14px; color: #8B4513; margin-bottom: 5px;">数据分析</div>
+                                <div id="status1" style="font-size: 24px; font-weight: 700; color: #2C3E50;">...</div>
+                            </div>
+                            
+                            <div style="background: #FAF0E6; padding: 15px; border-radius: 8px; text-align: center;">
+                                <div style="font-size: 14px; color: #8B4513; margin-bottom: 5px;">模型匹配</div>
+                                <div id="status2" style="font-size: 24px; font-weight: 700; color: #2C3E50;">...</div>
+                            </div>
+                            
+                            <div style="background: #FAF0E6; padding: 15px; border-radius: 8px; text-align: center;">
+                                <div style="font-size: 14px; color: #8B4513; margin-bottom: 5px;">方案生成</div>
+                                <div id="status3" style="font-size: 24px; font-weight: 700; color: #2C3E50;">...</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div style="background: #FAF0E6; padding: 20px; border-radius: 10px; max-width: 600px; margin: 0 auto;">
+                        <p style="margin: 0; font-size: 16px; color: #8B4513; line-height: 1.6; text-align: center;">
+                            <strong>AI分析流程：</strong>数据采集 → 风险建模 → 市场分析 → 方案生成 → 优化输出
+                        </p>
+                    </div>
+                </div>
+            </div>
+        `;
+    },
+    choices: "NO_KEYS",
+    trial_duration: 20000,
+    data: { 
+        task: 'finance_ai_analysis_loading',
+        explanation_group: explanationGroup 
+    },
+    on_load: function() {
+        console.log("AI理财分析加载界面开始加载");
+        console.log("用户理财数据:", userFinanceData);
+        
+        setTimeout(() => {
+            var progressBar = document.getElementById('progress-bar-finance-ai');
+            var progressText = document.getElementById('progress-text-finance-ai');
+            var status1 = document.getElementById('status1');
+            var status2 = document.getElementById('status2');
+            var status3 = document.getElementById('status3');
+            
+            if (progressBar && progressText && status1 && status2 && status3) {
+                let progress = 0;
+                const interval = setInterval(() => {
+                    progress += 5;
+                    if (progress <= 100) {
+                        progressBar.style.width = progress + '%';
+                        progressBar.style.transition = 'width 0.4s ease';
+                        progressText.textContent = progress + '%';
+                        
+                        if (progress >= 33 && progress < 66) {
+                            status1.textContent = '✓';
+                        } else if (progress >= 66 && progress < 90) {
+                            status2.textContent = '✓';
+                        } else if (progress >= 90) {
+                            status3.textContent = '✓';
+                        }
+                    } else {
+                        clearInterval(interval);
+                    }
+                }, 400);
+            }
+        }, 100);
+        
+        try {
+            userFinanceData.financialGoals = userFinanceData.financialGoals || [];
+            userFinanceData.preferredAssets = userFinanceData.preferredAssets || [];
+            userFinanceData.investmentAmount = userFinanceData.investmentAmount || 'medium';
+            
+            console.log("执行AI理财专家分析，完整数据:", userFinanceData);
+            
+            var financeResult = financeAIExpert.analyze(userFinanceData);
+            console.log("AI理财专家分析结果:", financeResult);
+            
+            window.tempFinanceResult = financeResult;
+            userFinanceData.financeResult = financeResult;
+            
+        } catch (error) {
+            console.error("AI理财分析错误:", error);
+            window.tempFinanceResult = {
+                recommendations: [],
+                analysis: "分析过程中出现错误",
+                suitabilityScore: 0,
+                investorProfile: "错误"
+            };
+        }
+    }
+};
+
+// 9. AI理财返现优惠选择弹窗
+var financeAICashbackPopup = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: function() {
+        return `
+            <div id="cashback-modal-finance-ai" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.5); z-index: 9999; display: flex; justify-content: center; align-items: center;">
+                <div style="background: white; width: 550px; max-width: 90%; border-radius: 15px; box-shadow: 0 15px 50px rgba(0,0,0,0.25); overflow: hidden; border: 2px solid #8B4513;">
+                    <div style="background: linear-gradient(135deg, #8B4513, #D2691E); color: white; padding: 25px 30px; text-align: center;">
+                        <div style="font-size: 60px; margin-bottom: 10px;">💰</div>
+                        <h2 style="margin: 0; font-size: 26px; font-weight: 700;">FinSmart AI专属开户优惠</h2>
+                        <p style="margin: 10px 0 0 0; opacity: 0.9; font-size: 18px;">AI已成功为您创建投资方案</p>
+                    </div>
+                    
+                    <div style="padding: 30px;">
+                        <div style="background: #FAF0E6; padding: 20px; border-radius: 10px; margin-bottom: 25px; border-left: 4px solid #8B4513;">
+                            <p style="font-size: 18px; line-height: 1.6; color: #8B4513; margin: 0;">
+                                <strong>AI特别提醒：</strong>在最终查看投资方案之前，我们为您准备了专属开户优惠！
+                            </p>
+                        </div>
+                        
+                        <p style="font-size: 18px; line-height: 1.6; color: #333; margin-bottom: 25px;">
+                            <strong>如果您今天开设投资账户，可以享受以下AI推荐返现优惠：</strong>
+                        </p>
+                        
+                        <div style="margin: 25px 0;">
+                            <div id="option-now-finance-ai" style="margin-bottom: 15px; padding: 20px; border: 2px solid #e0e0e0; border-radius: 12px; cursor: pointer; transition: all 0.3s; background: white;">
+                                <div style="display: flex; align-items: center; gap: 15px;">
+                                    <div style="width: 50px; height: 50px; background: linear-gradient(135deg, #8B4513, #D2691E); border-radius: 10px; display: flex; align-items: center; justify-content: center;">
+                                        <span style="color: white; font-size: 24px;">⚡</span>
+                                    </div>
+                                    <div style="flex: 1;">
+                                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                                            <h3 style="margin: 0; color: #333; font-size: 20px; font-weight: 700;">立即获得 430元 返现</h3>
+                                        </div>
+                                    </div>
+                                    <input type="radio" id="now_finance_ai" name="cashback_finance_ai" value="now" style="width: 20px; height: 20px;">
+                                </div>
+                            </div>
+                            
+                            <div id="option-later-finance-ai" style="padding: 20px; border: 2px solid #e0e0e0; border-radius: 12px; cursor: pointer; transition: all 0.3s; background: white;">
+                                <div style="display: flex; align-items: center; gap: 15px;">
+                                    <div style="width: 50px; height: 50px; background: linear-gradient(135deg, #2C3E50, #34495E); border-radius: 10px; display: flex; align-items: center; justify-content: center;">
+                                        <span style="color: white; font-size: 24px;">📅</span>
+                                    </div>
+                                    <div style="flex: 1;">
+                                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                                            <h3 style="margin: 0; color: #333; font-size: 20px; font-weight: 700;">4周后获得 540元 返现</h3>
+                                        </div>
+                                    </div>
+                                    <input type="radio" id="later_finance_ai" name="cashback_finance_ai" value="later" style="width: 20px; height: 20px;">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div style="background: #F5F5F5; padding: 20px 30px; display: flex; justify-content: center; border-top: 1px solid #e0e0e0;">
+                        <button id="select-button-finance-ai" style="background: linear-gradient(135deg, #8B4513, #D2691E); color: white; border: none; padding: 15px 40px; border-radius: 8px; font-size: 18px; font-weight: 700; cursor: pointer; transition: all 0.3s; opacity: 0.5; min-width: 200px;" disabled>
+                            确认选择
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+    },
+    choices: [],
+    button_label: null,
+    trial_duration: null,
+    response_ends_trial: true,
+    data: { 
+        task: 'finance_ai_cashback_selection',
+        explanation_group: explanationGroup 
+    },
+    on_load: function() {
+        console.log("AI理财返现优惠弹窗加载");
+        
+        setTimeout(() => {
+            const optionNow = document.getElementById('option-now-finance-ai');
+            const optionLater = document.getElementById('option-later-finance-ai');
+            const radioNow = document.getElementById('now_finance_ai');
+            const radioLater = document.getElementById('later_finance_ai');
+            const selectButton = document.getElementById('select-button-finance-ai');
+            
+            function updateSelection() {
+                if (radioNow.checked) {
+                    optionNow.style.borderColor = '#8B4513';
+                    optionNow.style.background = '#FAF0E6';
+                    optionLater.style.borderColor = '#e0e0e0';
+                    optionLater.style.background = 'white';
+                } else if (radioLater.checked) {
+                    optionLater.style.borderColor = '#8B4513';
+                    optionLater.style.background = '#FAF0E6';
+                    optionNow.style.borderColor = '#e0e0e0';
+                    optionNow.style.background = 'white';
+                }
+                
+                selectButton.disabled = !(radioNow.checked || radioLater.checked);
+                selectButton.style.opacity = selectButton.disabled ? '0.5' : '1';
+                selectButton.style.transform = selectButton.disabled ? 'none' : 'scale(1.05)';
+            }
+            
+            optionNow.addEventListener('click', function() {
+                radioNow.checked = true;
+                updateSelection();
+            });
+            
+            optionLater.addEventListener('click', function() {
+                radioLater.checked = true;
+                updateSelection();
+            });
+            
+            radioNow.addEventListener('click', updateSelection);
+            radioLater.addEventListener('click', updateSelection);
+            
+            selectButton.addEventListener('click', function() {
+                if (radioNow.checked) {
+                    window.financeAICashbackSelection = 'now';
+                    console.log("选择了：立即获得430元返现");
+                } else if (radioLater.checked) {
+                    window.financeAICashbackSelection = 'later';
+                    console.log("选择了：4周内获得540元返现");
+                }
+                
+                jsPsych.finishTrial();
+            });
+            
+            selectButton.addEventListener('mouseenter', function() {
+                if (!this.disabled) {
+                    this.style.transform = 'scale(1.1)';
+                }
+            });
+            
+            selectButton.addEventListener('mouseleave', function() {
+                if (!this.disabled) {
+                    this.style.transform = 'scale(1.05)';
+                }
+            });
+        }, 100);
+    },
+    on_finish: function(data) {
+        data.cashback_choice = window.financeAICashbackSelection || null;
+        userFinanceData.cashbackChoice = window.financeAICashbackSelection;
+        console.log("AI理财返现选择:", window.financeAICashbackSelection);
+        
+        delete window.financeAICashbackSelection;
+    }
+};
+
+// 10. AI理财情境时间距离感知
+var financeAITimeDistanceQuestion = {
+    type: jsPsychSurveyHtmlForm,
+    preamble: `
+        <div style="text-align: center; margin-bottom: 30px;">
+            <h3 style="font-size: 22px; color: #8B4513;">AI时间感知问题</h3>
+            <p style="font-size: 18px; line-height: 1.6; color: #333;">
+                当你在<b style="color:#8B4513;">立即获得430元返现</b>和<b style="color:#8B4513;">4周后获得540元返现</b>之间做选择时，<br>
+                你觉得4周的时间，距离当下的心理感受有多远？
+            </p>
+        </div>
+    `,
+    html: `
+        <div style="text-align: center; padding: 20px 0; background: #FAF0E6; border-radius: 12px; padding: 30px;">
+            <div style="display: flex; justify-content: space-between; max-width: 600px; margin: 0 auto 30px auto;">
+                <span style="font-weight: bold; color: #8B4513; font-size: 18px;">近</span>
+                <span style="font-weight: bold; color: #8B4513; font-size: 18px;">远</span>
+            </div>
+            
+            <div style="display: flex; justify-content: space-between; align-items: center; max-width: 600px; margin: 0 auto;">
+                <div style="display: flex; flex-direction: column; align-items: center;">
+                    <input type="radio" name="time_distance_finance_ai" id="distance1_finance_ai" value="1" required>
+                    <label for="distance1_finance_ai" style="margin-top: 8px; font-size: 20px; font-weight: bold; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 50%; cursor: pointer; transition: all 0.3s;">1</label>
+                </div>
+                
+                <div style="display: flex; flex-direction: column; align-items: center;">
+                    <input type="radio" name="time_distance_finance_ai" id="distance2_finance_ai" value="2">
+                    <label for="distance2_finance_ai" style="margin-top: 8px; font-size: 20px; font-weight: bold; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 50%; cursor: pointer; transition: all 0.3s;">2</label>
+                </div>
+                
+                <div style="display: flex; flex-direction: column; align-items: center;">
+                    <input type="radio" name="time_distance_finance_ai" id="distance3_finance_ai" value="3">
+                    <label for="distance3_finance_ai" style="margin-top: 8px; font-size: 20px; font-weight: bold; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 50%; cursor: pointer; transition: all 0.3s;">3</label>
+                </div>
+                
+                <div style="display: flex; flex-direction: column; align-items: center;">
+                    <input type="radio" name="time_distance_finance_ai" id="distance4_finance_ai" value="4">
+                    <label for="distance4_finance_ai" style="margin-top: 8px; font-size: 20px; font-weight: bold; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 50%; cursor: pointer; transition: all 0.3s;">4</label>
+                </div>
+                
+                <div style="display: flex; flex-direction: column; align-items: center;">
+                    <input type="radio" name="time_distance_finance_ai" id="distance5_finance_ai" value="5">
+                    <label for="distance5_finance_ai" style="margin-top: 8px; font-size: 20px; font-weight: bold; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 50%; cursor: pointer; transition: all 0.3s;">5</label>
+                </div>
+                
+                <div style="display: flex; flex-direction: column; align-items: center;">
+                    <input type="radio" name="time_distance_finance_ai" id="distance6_finance_ai" value="6">
+                    <label for="distance6_finance_ai" style="margin-top: 8px; font-size: 20px; font-weight: bold; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 50%; cursor: pointer; transition: all 0.3s;">6</label>
+                </div>
+                
+                <div style="display: flex; flex-direction: column; align-items: center;">
+                    <input type="radio" name="time_distance_finance_ai" id="distance7_finance_ai" value="7">
+                    <label for="distance7_finance_ai" style="margin-top: 8px; font-size: 20px; font-weight: bold; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 50%; cursor: pointer; transition: all 0.3s;">7</label>
+                </div>
+            </div>
+            
+            <div style="max-width: 580px; margin: 10px auto 30px auto; position: relative; height: 4px;">
+                <div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(to right, #8B4513, #D2691E); border-radius: 2px;"></div>
+            </div>
+            
+            <div style="max-width: 600px; margin: 0 auto; padding: 15px; background: white; border-radius: 8px; border: 2px solid #D2691E;">
+                <p style="margin: 0; font-size: 16px; color: #8B4513; text-align: center; line-height: 1.6;">
+                    💡 请根据你对"4周时间"的主观感受进行评分，<br>
+                    1表示感觉很近，7表示感觉很远
+                </p>
+            </div>
+        </div>
+    `,
+    button_label: "提交评分",
+    data: { 
+        task: 'finance_ai_time_distance_perception',
+        explanation_group: explanationGroup 
+    },
+    on_load: function() {
+        setTimeout(() => {
+            document.querySelector('button').style.fontSize = '18px';
+            document.querySelector('button').style.background = 'linear-gradient(135deg, #8B4513, #D2691E)';
+            document.querySelector('button').style.color = 'white';
+            
+            const radioButtons = document.querySelectorAll('input[name="time_distance_finance_ai"]');
+            radioButtons.forEach(radio => {
+                radio.addEventListener('click', function() {
+                    document.querySelectorAll('input[name="time_distance_finance_ai"] + label').forEach(label => {
+                        label.style.color = '#333';
+                        label.style.background = 'transparent';
+                        label.style.border = 'none';
+                        label.style.fontWeight = 'bold';
+                    });
+                    
+                    const selectedLabel = document.querySelector(`label[for="${this.id}"]`);
+                    if (selectedLabel) {
+                        selectedLabel.style.color = 'white';
+                        selectedLabel.style.background = '#8B4513';
+                        selectedLabel.style.border = '2px solid #D2691E';
+                        selectedLabel.style.transform = 'scale(1.2)';
+                    }
+                });
+            });
+        }, 100);
+    },
+    on_finish: function(data) {
+        userFinanceData.timeDistanceRating = parseInt(data.response.time_distance_finance_ai);
+        console.log("AI理财时间距离感知评分:", userFinanceData.timeDistanceRating);
+        
+        data.time_distance_rating = userFinanceData.timeDistanceRating;
+    }
+};
+
+// 辅助函数：获取AI理财推荐方案
+function getFinanceAIRecommendations(riskType, horizon) {
+    const allRecommendations = {
+        conservative: [
+            { name: "AI智能国债组合", score: 92, reason: "基于机器学习优化，本金安全，收益稳定", return: "3-4%", risk: "极低" },
+            { name: "AI货币基金管理", score: 88, reason: "智能流动性管理，风险低，适合短期资金", return: "2-3%", risk: "很低" },
+            { name: "AI企业债筛选", score: 85, reason: "算法筛选高等级债券，收益略高，信用风险可控", return: "4-5%", risk: "低" }
+        ],
+        balanced: [
+            { name: "AI蓝筹股组合", score: 90, reason: "智能筛选稳定分红行业龙头，长期增长潜力", return: "6-8%", risk: "中等" },
+            { name: "AI平衡型基金", score: 87, reason: "深度学习股债均衡配置，分散风险，稳健增长", return: "5-7%", risk: "中低" },
+            { name: "AI-REITs精选", score: 84, reason: "智能分析房地产信托，稳定现金流，抗通胀", return: "5-6%", risk: "中低" }
+        ],
+        aggressive: [
+            { name: "AI科技成长股", score: 93, reason: "算法识别高增长潜力股，适合长期投资", return: "10-15%", risk: "高" },
+            { name: "AI主题行业基金", score: 89, reason: "智能聚焦热门行业，专业管理，把握趋势", return: "8-12%", risk: "中高" },
+            { name: "AI新兴市场策略", score: 86, reason: "机器学习分析高增长市场机会，分散地域风险", return: "7-10%", risk: "高" }
+        ]
+    };
+    
+    let recommendations = allRecommendations[riskType] || allRecommendations.balanced;
+    
+    if (horizon === 'short') {
+        recommendations = [...recommendations].sort((a, b) => {
+            const riskValue = { "极低": 1, "很低": 2, "低": 3, "中低": 4, "中等": 5, "中高": 6, "高": 7 };
+            return (riskValue[a.risk] || 0) - (riskValue[b.risk] || 0);
+        });
+    } else if (horizon === 'long') {
+        recommendations = [...recommendations].sort((a, b) => {
+            const riskValue = { "极低": 7, "很低": 6, "低": 5, "中低": 4, "中等": 3, "中高": 2, "高": 1 };
+            return (riskValue[a.risk] || 0) - (riskValue[b.risk] || 0);
+        });
+    }
+    
+    return recommendations.slice(0, 3);
+}
+
+// 11. 显示AI理财专家分析结果
+var showFinanceAIResultsTrial = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: function() {
+        const riskType = userFinanceData.riskTolerance || 'balanced';
+        const horizon = userFinanceData.investmentHorizon || 'medium';
+        
+        console.log("生成AI理财结果页面 - 风险类型:", riskType, "投资期限:", horizon);
+        
+        const recommendations = getFinanceAIRecommendations(riskType, horizon);
+        
+        let suitabilityScore = 85;
+        if (riskType === 'aggressive') suitabilityScore = 92;
+        else if (riskType === 'balanced') suitabilityScore = 88;
+        
+        const riskNames = {
+            conservative: "保守型",
+            balanced: "平衡型", 
+            aggressive: "进取型"
+        };
+        
+        const horizonNames = {
+            short: "短期（1-3年）",
+            medium: "中期（3-5年）", 
+            long: "长期（5年以上）"
+        };
+        
+        const analysis = `
+            <h3 style="color: #8B4513; margin-top: 0; font-size: 22px;">📊 AI基于您的投资偏好分析</h3>
+            <div style="background: #FAF0E6; padding: 15px; border-radius: 8px; margin: 15px 0;">
+                <p style="font-size: 16px; margin: 5px 0;"><strong>风险偏好：</strong>${riskNames[riskType]}</p>
+                <p style="font-size: 16px; margin: 5px 0;"><strong>投资期限：</strong>${horizonNames[horizon]}</p>
+                <p style="font-size: 16px; margin: 5px 0;"><strong>AI匹配度：</strong>${suitabilityScore}%</p>
+            </div>
+            <p style="font-size: 16px; color: #2C3E50; line-height: 1.6;">
+                基于您的${riskNames[riskType]}风险偏好和${horizonNames[horizon]}投资期限，AI理财专家已为您智能筛选出最适合的投资方案。
+            </p>
+        `;
+        
+        return `
+            <div style="max-width: 900px; margin: 0 auto; padding: 20px; font-family: Arial, sans-serif;">
+                <div style="background: linear-gradient(135deg, #8B4513, #2C3E50); 
+                          color: white; padding: 30px; border-radius: 15px; margin-bottom: 30px; text-align: center;">
+                    <h1 style="margin: 0; font-size: 32px; font-weight: 800;">💰 AI个性化投资方案报告</h1>
+                    <p style="margin: 10px 0 0 0; opacity: 0.9; font-size: 20px;">基于您的投资偏好AI智能定制</p>
+                </div>
+                
+                <div style="background: white; padding: 25px; border-radius: 12px; margin-bottom: 30px; box-shadow: 0 5px 15px rgba(0,0,0,0.08);">
+                    ${analysis}
+                </div>
+                
+                <h2 style="color: #2C3E50; border-bottom: 3px solid #8B4513; padding-bottom: 12px; font-size: 28px; margin-bottom: 25px;">🏆 AI推荐投资方案</h2>
+                
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 25px; margin-bottom: 40px;">
+                    ${recommendations.map((investment, index) => `
+                        <div style="background: white; border-radius: 12px; padding: 25px; box-shadow: 0 5px 15px rgba(0,0,0,0.08); transition: transform 0.3s;">
+                            <div style="text-align: center; margin-bottom: 20px;">
+                                <div style="font-size: 40px; margin-bottom: 15px;">${["🥇", "🥈", "🥉"][index] || "🏅"}</div>
+                                <h3 style="margin: 0 0 10px 0; color: #2C3E50; font-size: 22px; font-weight: 700;">${investment.name}</h3>
+                                <div style="display: inline-block; background: #8B4513; color: white; padding: 5px 15px; border-radius: 20px; font-size: 14px; font-weight: 600;">
+                                    AI评分：${investment.score}/100
+                                </div>
+                            </div>
+                            
+                            <div style="margin-bottom: 20px;">
+                                <div style="font-size: 16px; color: #2C3E50; font-weight: 600; margin-bottom: 10px;">✨ AI推荐理由：</div>
+                                <p style="margin: 0; color: #666; font-size: 15px; line-height: 1.6;">${investment.reason}</p>
+                            </div>
+                            
+                            <div style="background: #FAF0E6; padding: 15px; border-radius: 8px;">
+                                <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                                    <span style="font-size: 14px; color: #7f8c8d;">预期回报</span>
+                                    <span style="font-size: 16px; color: ${investment.risk === '高' ? '#e74c3c' : investment.risk === '中等' ? '#f39c12' : '#27ae60'}; font-weight: 700;">${investment.return}</span>
+                                </div>
+                                <div style="display: flex; justify-content: space-between;">
+                                    <span style="font-size: 14px; color: #7f8c8d;">风险等级</span>
+                                    <span style="font-size: 16px; color: ${investment.risk === '高' ? '#e74c3c' : investment.risk === '中等' ? '#f39c12' : '#27ae60'}; font-weight: 700;">${investment.risk}</span>
+                                </div>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+                
+                <div style="text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee;">
+                    <p style="color: #888; font-size: 16px;">感谢参与AI投资偏好分析！</p>
+                </div>
+            </div>
+        `;
+    },
+    choices: ['继续下一步'],
+    data: { 
+        task: 'finance_ai_analysis_results',
+        explanation_group: explanationGroup 
+    },
+    on_start: function() {
+        console.log("显示AI理财结果页面");
+        console.log("用户理财数据:", userFinanceData);
+        
+        jsPsych.data.addProperties({
+            financeAIRiskType: userFinanceData.riskTolerance,
+            financeAIHorizon: userFinanceData.investmentHorizon,
+            financeAITimestamp: Date.now()
+        });
+    },
+    on_finish: function() {
+        console.log("AI理财结果页面完成，用户选择已确认");
+    }
+};
+
+// =============== 第二部分：旅游情境（人类专家） ===============
+
+// 1. 人类旅游专家速度评估量表
+var scale2_travel_human = {
+    type: jsPsychSurveyHtmlForm,
+    preamble: `
+        <div style="max-width: 800px; margin: 0 auto; padding-top: 40px; padding-bottom: 30px;">
+            <p style="font-size: 20px; line-height: 1.6; color: #333; text-align: center; margin-bottom: 10px;">
+                假设你上网获取度假推荐，你会和<b style="color:#e74c3c; font-weight:bold">人类旅行专家</b>对话。
+            </p>
+            <p style="font-size: 20px; line-height: 1.6; color: #333; text-align: center; margin-top: 10px;">
+                我们想知道你认为人类旅行专家的推荐速度会有多快。
+            </p>
+        </div>
+
+        <div style="max-width: 600px; margin: 0 auto 40px auto; padding: 20px; background: #f5f5f5; border-radius: 10px; text-align: center;">
+            <p style="margin: 0; font-size: 16px; color: #666; line-height: 1.6;">
+                💡 请根据你对<b style="color:#e74c3c; font-weight:bold">人类旅行专家</b>速度的主观感受进行评分，<br>
+                1表示非常慢，7表示非常快
+            </p>
+        </div>
+    `,
+    html: `
+        <div style="max-width: 800px; margin: 0 auto; padding: 0 20px;">
+            <div style="margin-bottom: 50px;">
+                <p style="font-size: 20px; font-weight: bold; color: #333; margin-bottom: 20px; text-align: center;">处理速度</p>
+                
+                <div style="text-align: center; margin-bottom: 15px;">
+                    <div style="display: flex; justify-content: space-between; max-width: 600px; margin: 0 auto;">
+                        <span style="font-size: 16px; color: #666;">非常慢</span>
+                        <span style="font-size: 16px; color: #666;">非常快</span>
+                    </div>
+                </div>
+                
+                <div style="text-align: center;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; max-width: 600px; margin: 0 auto;">
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q1_travel_human" id="speed1_travel_human_1" value="1" required>
+                            <label for="speed1_travel_human_1" style="margin-top: 8px; font-size: 18px; font-weight: bold;">1</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q1_travel_human" id="speed1_travel_human_2" value="2">
+                            <label for="speed1_travel_human_2" style="margin-top: 8px; font-size: 18px; font-weight: bold;">2</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q1_travel_human" id="speed1_travel_human_3" value="3">
+                            <label for="speed1_travel_human_3" style="margin-top: 8px; font-size: 18px; font-weight: bold;">3</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q1_travel_human" id="speed1_travel_human_4" value="4">
+                            <label for="speed1_travel_human_4" style="margin-top: 8px; font-size: 18px; font-weight: bold;">4</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q1_travel_human" id="speed1_travel_human_5" value="5">
+                            <label for="speed1_travel_human_5" style="margin-top: 8px; font-size: 18px; font-weight: bold;">5</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q1_travel_human" id="speed1_travel_human_6" value="6">
+                            <label for="speed1_travel_human_6" style="margin-top: 8px; font-size: 18px; font-weight: bold;">6</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q1_travel_human" id="speed1_travel_human_7" value="7">
+                            <label for="speed1_travel_human_7" style="margin-top: 8px; font-size: 18px; font-weight: bold;">7</label>
+                        </div>
+                    </div>
+                </div>
+                
+                <div style="max-width: 580px; margin: 10px auto 20px auto; position: relative; height: 3px;">
+                    <div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(to right, #4CAF50, #FF9800); border-radius: 2px;"></div>
+                </div>
+            </div>
+            
+            <div style="margin-bottom: 50px;">
+                <p style="font-size: 20px; font-weight: bold; color: #333; margin-bottom: 20px; text-align: center;">规划速度</p>
+                
+                <div style="text-align: center; margin-bottom: 15px;">
+                    <div style="display: flex; justify-content: space-between; max-width: 600px; margin: 0 auto;">
+                        <span style="font-size: 16px; color: #666;">非常慢</span>
+                        <span style="font-size: 16px; color: #666;">非常快</span>
+                    </div>
+                </div>
+                
+                <div style="text-align: center;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; max-width: 600px; margin: 0 auto;">
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q2_travel_human" id="speed2_travel_human_1" value="1" required>
+                            <label for="speed2_travel_human_1" style="margin-top: 8px; font-size: 18px; font-weight: bold;">1</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q2_travel_human" id="speed2_travel_human_2" value="2">
+                            <label for="speed2_travel_human_2" style="margin-top: 8px; font-size: 18px; font-weight: bold;">2</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q2_travel_human" id="speed2_travel_human_3" value="3">
+                            <label for="speed2_travel_human_3" style="margin-top: 8px; font-size: 18px; font-weight: bold;">3</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q2_travel_human" id="speed2_travel_human_4" value="4">
+                            <label for="speed2_travel_human_4" style="margin-top: 8px; font-size: 18px; font-weight: bold;">4</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q2_travel_human" id="speed2_travel_human_5" value="5">
+                            <label for="speed2_travel_human_5" style="margin-top: 8px; font-size: 18px; font-weight: bold;">5</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q2_travel_human" id="speed2_travel_human_6" value="6">
+                            <label for="speed2_travel_human_6" style="margin-top: 8px; font-size: 18px; font-weight: bold;">6</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q2_travel_human" id="speed2_travel_human_7" value="7">
+                            <label for="speed2_travel_human_7" style="margin-top: 8px; font-size: 18px; font-weight: bold;">7</label>
+                        </div>
+                    </div>
+                </div>
+                
+                <div style="max-width: 580px; margin: 10px auto 20px auto; position: relative; height: 3px;">
+                    <div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(to right, #4CAF50, #FF9800); border-radius: 2px;"></div>
+                </div>
+            </div>
+            
+            <div style="margin-bottom: 50px;">
+                <p style="font-size: 20px; font-weight: bold; color: #333; margin-bottom: 20px; text-align: center;">推荐速度</p>
+                
+                <div style="text-align: center; margin-bottom: 15px;">
+                    <div style="display: flex; justify-content: space-between; max-width: 600px; margin: 0 auto;">
+                        <span style="font-size: 16px; color: #666;">非常慢</span>
+                        <span style="font-size: 16px; color: #666;">非常快</span>
+                    </div>
+                </div>
+                
+                <div style="text-align: center;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; max-width: 600px; margin: 0 auto;">
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q3_travel_human" id="speed3_travel_human_1" value="1" required>
+                            <label for="speed3_travel_human_1" style="margin-top: 8px; font-size: 18px; font-weight: bold;">1</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q3_travel_human" id="speed3_travel_human_2" value="2">
+                            <label for="speed3_travel_human_2" style="margin-top: 8px; font-size: 18px; font-weight: bold;">2</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q3_travel_human" id="speed3_travel_human_3" value="3">
+                            <label for="speed3_travel_human_3" style="margin-top: 8px; font-size: 18px; font-weight: bold;">3</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q3_travel_human" id="speed3_travel_human_4" value="4">
+                            <label for="speed3_travel_human_4" style="margin-top: 8px; font-size: 18px; font-weight: bold;">4</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q3_travel_human" id="speed3_travel_human_5" value="5">
+                            <label for="speed3_travel_human_5" style="margin-top: 8px; font-size: 18px; font-weight: bold;">5</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q3_travel_human" id="speed3_travel_human_6" value="6">
+                            <label for="speed3_travel_human_6" style="margin-top: 8px; font-size: 18px; font-weight: bold;">6</label>
+                        </div>
+                        
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <input type="radio" name="Q3_travel_human" id="speed3_travel_human_7" value="7">
+                            <label for="speed3_travel_human_7" style="margin-top: 8px; font-size: 18px; font-weight: bold;">7</label>
+                        </div>
+                    </div>
+                </div>
+                
+                <div style="max-width: 580px; margin: 10px auto 20px auto; position: relative; height: 3px;">
+                    <div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(to right, #4CAF50, #FF9800); border-radius: 2px;"></div>
+                </div>
+            </div>
+        </div>
+    `,
+    button_label: '继续',
+    data: {task: 'scale2_travel_human', varname: 'scale2_travel_human'}, 
+    on_load: function() {
+        setTimeout(() => {
+            const speed1Radios = document.querySelectorAll('input[name="Q1_travel_human"]');
+            speed1Radios.forEach(radio => {
+                radio.addEventListener('click', function() {
+                    document.querySelectorAll('input[name="Q1_travel_human"] + label').forEach(label => {
+                        label.style.color = '#333';
+                        label.style.fontWeight = 'bold';
+                        label.style.transform = 'scale(1)';
+                    });
+                    
+                    const selectedLabel = document.querySelector(`label[for="${this.id}"]`);
+                    if (selectedLabel) {
+                        selectedLabel.style.color = '#e74c3c';
+                        selectedLabel.style.transform = 'scale(1.2)';
+                    }
+                });
+            });
+            
+            const speed2Radios = document.querySelectorAll('input[name="Q2_travel_human"]');
+            speed2Radios.forEach(radio => {
+                radio.addEventListener('click', function() {
+                    document.querySelectorAll('input[name="Q2_travel_human"] + label').forEach(label => {
+                        label.style.color = '#333';
+                        label.style.fontWeight = 'bold';
+                        label.style.transform = 'scale(1)';
+                    });
+                    
+                    const selectedLabel = document.querySelector(`label[for="${this.id}"]`);
+                    if (selectedLabel) {
+                        selectedLabel.style.color = '#e74c3c';
+                        selectedLabel.style.transform = 'scale(1.2)';
+                    }
+                });
+            });
+            
+            const speed3Radios = document.querySelectorAll('input[name="Q3_travel_human"]');
+            speed3Radios.forEach(radio => {
+                radio.addEventListener('click', function() {
+                    document.querySelectorAll('input[name="Q3_travel_human"] + label').forEach(label => {
+                        label.style.color = '#333';
+                        label.style.fontWeight = 'bold';
+                        label.style.transform = 'scale(1)';
+                    });
+                    
+                    const selectedLabel = document.querySelector(`label[for="${this.id}"]`);
+                    if (selectedLabel) {
+                        selectedLabel.style.color = '#e74c3c';
+                        selectedLabel.style.transform = 'scale(1.2)';
+                    }
+                });
+            });
+        }, 100);
+    }
+};
+
+// 2. 旅游情境指导语（人类）
+var instructions_travel_human = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `
+        <div style="max-width: 800px; margin: 0 auto; padding: 50px 20px; text-align: center;">
+            <p style="font-size: 24px; line-height: 1.4; color: #2c3e50; margin-bottom: 30px; font-weight: 500;">
+                请想象一下，你正在计划一次假期。
+            </p>
+            <p style="font-size: 24px; line-height: 1.4; color: #2c3e50; margin-bottom: 30px; font-weight: 500;">
+                你还没决定目的地，所以想访问一些旅游网站获取度假灵感。
+            </p>
+            <div style="background: #f8f9fa; padding: 25px; border-radius: 10px; margin: 30px auto 40px auto; max-width: 700px; border-left: 4px solid #3498db;">
+                <p style="font-size: 24px; line-height: 1.4; color: #2c3e50; margin: 0; font-weight: 500;">
+                    你访问了一个帮助人们规划和预订假期的旅游网站——<span style="font-weight: bold; color: #1a2980;">Tripaway.com</span>，并寻求了<b style="color:#e74c3c; font-weight:bold">人类旅行专家</b>的帮助。
+                </p>
+            </div>
+            <p style="font-size: 22px; line-height: 1.4; color: #7f8c8d; margin-bottom: 40px; font-weight: 500;">
+                如果你已理解，请按键继续。
+            </p>
+        </div>
+    `,
+    choices: ['继续 (<span id="countdown33"></span>)'],
+    on_start: function() {
+        this.startTime = Date.now();
+    },
+    on_load: function() {
+        let countdown = 5; 
+        let button = document.querySelector("button");
+        button.disabled = true; 
+        document.getElementById("countdown33").textContent = countdown; 
+
+        const interval = setInterval(() => {
+            countdown -= 1;
+            if (countdown >= 0) {
+                document.getElementById("countdown33").textContent = countdown;
+            }
+            if (countdown === 0) {
+                clearInterval(interval);
+                button.disabled = false; 
+            }
+        }, 1000);
+        
+        setTimeout(() => {
+            if (button) {
+                button.style.fontSize = '22px';
+                button.style.padding = '18px 40px';
+                button.style.fontWeight = 'bold';
+                button.style.minHeight = '60px';
+                button.style.minWidth = '180px';
+                button.style.background = 'linear-gradient(135deg, #3498db, #2c3e50)';
+                button.style.color = 'white';
+                button.style.border = 'none';
+                button.style.borderRadius = '8px';
+                button.style.boxShadow = '0 4px 15px rgba(52, 152, 219, 0.3)';
+                button.style.transition = 'all 0.3s ease';
+                button.style.cursor = 'pointer';
+                
+                button.addEventListener('mouseenter', function() {
+                    this.style.transform = 'translateY(-2px)';
+                    this.style.boxShadow = '0 6px 20px rgba(52, 152, 219, 0.4)';
+                });
+                
+                button.addEventListener('mouseleave', function() {
+                    this.style.transform = 'translateY(0)';
+                    this.style.boxShadow = '0 4px 15px rgba(52, 152, 219, 0.3)';
+                });
+            }
+        }, 100);
+    },
+};
+
+// 3. 嵌入TRIPAWAY页面（人类）
+var scenario_travel_human = {
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: `
+        <div class="container" style="width: 100%; height: 100vh; display: grid; grid-template-rows: auto 1fr auto;">
+            <header style="background: linear-gradient(135deg, #1a2980, #26d0ce); color: white; padding: 15px 40px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);">
+                <div class="header-content" style="display: flex; justify-content: space-between; align-items: center; max-width: 1200px; margin: 0 auto;">
+                    <div class="logo" style="font-size: 1.8rem; font-weight: 800; letter-spacing: 1px; display: flex; align-items: center;">
+                        <i class="fas fa-plane" style="margin-right: 10px; color: #ffcc00;"></i>
+                        TRIPAWAY
+                    </div>
+                    <nav>
+                        <ul style="display: flex; list-style: none;">
+                            <li style="margin-left: 25px;"><a href="#" style="color: white; text-decoration: none; font-weight: 600; font-size: 1rem; padding: 6px 0;">首页</a></li>
+                            <li style="margin-left: 25px;"><a href="#" style="color: white; text-decoration: none; font-weight: 600; font-size: 1rem; padding: 6px 0;">服务</a></li>
+                            <li style="margin-left: 25px;"><a href="#" style="color: white; text-decoration: none; font-weight: 600; font-size: 1rem; padding: 6px 0;">目的地</a></li>
+                            <li style="margin-left: 25px;"><a href="#" style="color: white; text-decoration: none; font-weight: 600; font-size: 1rem; padding: 6px 0;">关于我们</a></li>
+                        </ul>
+                    </nav>
+                </div>
+            </header>
+
+            <main style="display: flex; align-items: center; justify-content: center; padding: 10px 40px; max-width: 1300px; margin: 0 auto; width: 100%;">
+                <div class="main-content" style="display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 40px; align-items: center; width: 100%; height: 100%;">
+                    <div class="left-content" style="padding-right: 10px; height: 100%; display: flex; flex-direction: column; justify-content: center;">
+                        <div class="tagline" style="color: #1a2980; font-size: 1.2rem; margin-bottom: 10px; font-weight: 600;">庆祝你的每一次旅行</div>
+                        <h1 class="main-title" style="font-size: 2.5rem; color: #1a2980; margin-bottom: 15px; line-height: 1.2;">让我们预订<span class="highlight" style="color: #26d0ce;">梦想中的假期</span>！</h1>
+                        <p class="description" style="font-size: 1.1rem; color: #666; margin-bottom: 25px; line-height: 1.6;">
+                            从阳光沙滩到雪山冰川，从古老文明到现代都市，我们为您提供全方位的旅行规划服务，让每一次旅程都成为难忘的回忆。
+                        </p>
+                    </div>
+                    
+                    <div class="right-content" style="display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, 1fr); gap: 20px; height: 100%; padding: 10px 0;">
+                        <div class="feature-box" style="background-color: white; border-radius: 10px; padding: 20px; box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05); display: flex; flex-direction: column; justify-content: flex-start; border-left: 4px solid #26d0ce;">
+                            <div class="feature-icon" style="font-size: 2rem; color: #26d0ce; margin-bottom: 12px;">
+                                <i class="fas fa-calendar-check"></i>
+                            </div>
+                            <h3 class="feature-title" style="font-size: 1.2rem; margin-bottom: 10px; color: #1a2980; font-weight: 700;">个性化行程</h3>
+                            <p class="feature-description" style="color: #666; font-size: 1rem; line-height: 1.5;">根据兴趣和预算量身定制旅行路线</p>
+                        </div>
+                        
+                        <div class="feature-box" style="background-color: white; border-radius: 10px; padding: 20px; box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05); display: flex; flex-direction: column; justify-content: flex-start; border-left: 4px solid #26d0ce;">
+                            <div class="feature-icon" style="font-size: 2rem; color: #26d0ce; margin-bottom: 12px;">
+                                <i class="fas fa-hotel"></i>
+                            </div>
+                            <h3 class="feature-title" style="font-size: 1.2rem; margin-bottom: 10px; color: #1a2980; font-weight: 700;">优质住宿</h3>
+                            <p class="feature-description" style="color: #666; font-size: 1rem; line-height: 1.5;">全球高品质酒店和度假村选择</p>
+                        </div>
+                        
+                        <div class="feature-box highlight-box" style="background: linear-gradient(135deg, #1a2980, #26d0ce); color: white; border-radius: 10px; padding: 20px; box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05); display: flex; flex-direction: column; justify-content: flex-start; border-left: 4px solid #ffcc00;">
+                            <div class="feature-icon" style="font-size: 2rem; color: #ffcc00; margin-bottom: 12px;">
+                                <i class="fas fa-globe-americas"></i>
+                            </div>
+                            <h3 class="feature-title" style="font-size: 1.2rem; margin-bottom: 10px; color: white; font-weight: 700;">全球目的地</h3>
+                            <p class="feature-description" style="color: rgba(255, 255, 255, 0.9); font-size: 1rem; line-height: 1.5;">覆盖100+国家，3000+旅行目的地</p>
+                        </div>
+                        
+                        <div class="feature-box" style="background-color: white; border-radius: 10px; padding: 20px; box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05); display: flex; flex-direction: column; justify-content: flex-start; border-left: 4px solid #26d0ce;">
+                            <div class="feature-icon" style="font-size: 2rem; color: #26d0ce; margin-bottom: 12px;">
+                                <i class="fas fa-headset"></i>
+                            </div>
+                            <h3 class="feature-title" style="font-size: 1.2rem; margin-bottom: 10px; color: #1a2980; font-weight: 700;">专家咨询</h3>
+                            <p class="feature-description" style="color: #666; font-size: 1rem; line-height: 1.5;">资深旅行顾问，个性化服务</p>
+                        </div>
+                        
+                        <div class="feature-box data-box" style="grid-column: span 2; border-left: 4px solid #ffcc00; padding: 15px 20px; background-color: white; border-radius: 10px; box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);">
+                            <div class="data-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                                <h3 class="data-title" style="font-size: 1.2rem; color: #1a2980; font-weight: 700;">热门目的地统计</h3>
+                                <div class="data-stats" style="display: flex; align-items: center; background-color: #f0f8ff; padding: 5px 12px; border-radius: 20px; font-weight: 600; color: #1a2980; font-size: 0.9rem;">
+                                    <i class="fas fa-chart-line" style="margin-right: 6px; color: #26d0ce;"></i>
+                                    <span>实时数据</span>
+                                </div>
+                            </div>
+                            
+                            <div class="data-grid" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;">
+                                <div class="data-item" style="display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background-color: #f9f9f9; border-radius: 6px; border-left: 3px solid #26d0ce;">
+                                    <span class="data-category" style="font-size: 1rem; color: #1a2980; font-weight: 600;">海滩度假</span>
+                                    <span class="data-value" style="font-size: 1rem; color: #26d0ce; font-weight: 700;">1,250</span>
+                                </div>
+                                <div class="data-item" style="display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background-color: #f9f9f9; border-radius: 6px; border-left: 3px solid #26d0ce;">
+                                    <span class="data-category" style="font-size: 1rem; color: #1a2980; font-weight: 600;">城市观光</span>
+                                    <span class="data-value" style="font-size: 1rem; color: #26d0ce; font-weight: 700;">980</span>
+                                </div>
+                                <div class="data-item" style="display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background-color: #f9f9f9; border-radius: 6px; border-left: 3px solid #26d0ce;">
+                                    <span class="data-category" style="font-size: 1rem; color: #1a2980; font-weight: 600;">自然探险</span>
+                                    <span class="data-value" style="font-size: 1rem; color: #26d0ce; font-weight: 700;">1,120</span>
+                                </div>
+                                <div class="data-item" style="display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background-color: #f9f9f9; border-radius: 6px; border-left: 3px solid #26d0ce;">
+                                    <span class="data-category" style="font-size: 1rem; color: #1a2980; font-weight: 600;">文化之旅</span>
+                                    <span class="data-value" style="font-size: 1rem; color: #26d0ce; font-weight: 700;">850</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+
+            <footer style="background-color: #0d1b4c; color: white; padding: 15px 40px;">
+                <div class="footer-content" style="display: flex; justify-content: space-between; align-items: center; max-width: 1200px; margin: 0 auto;">
+                    <div class="footer-info" style="font-size: 0.95rem; color: #ccc;">
+                        <p>TRIPAWAY 旅行规划公司 &copy; 2023 - 保留所有权利</p>
+                    </div>
+                    <div class="social-icons" style="display: flex; gap: 12px;">
+                        <a href="#" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; background-color: rgba(255, 255, 255, 0.1); border-radius: 50%; color: white; font-size: 1rem; text-decoration: none;"><i class="fab fa-weixin"></i></a>
+                        <a href="#" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; background-color: rgba(255, 255, 255, 0.1); border-radius: 50%; color: white; font-size: 1rem; text-decoration: none;"><i class="fab fa-weibo"></i></a>
+                        <a href="#" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; background-color: rgba(255, 255, 255, 0.1); border-radius: 50%; color: white; font-size: 1rem; text-decoration: none;"><i class="fab fa-instagram"></i></a>
+                    </div>
+                </div>
+            </footer>
+        </div>
+        
+        <style>
+            .jspsych-display-element {
+                height: 100vh !important;
+            }
+            body {
+                margin: 0;
+                overflow: hidden;
+            }
+        </style>
+    `,
+    choices: [],
+    trial_duration: 4000,
+    data: { task: 'scenario_travel_human' },
+    post_trial_gap: 300
+};
+
+// 4. 人类旅行专家聊天消息序列
+var travelHumanLines = [
+    "你好，我是您的旅行专家顾问陈大卫，拥有10年旅行规划经验。",
+    "欢迎来到Tripaway！很高兴为您服务。",
+    "为了帮您规划完美的假期，请告诉我您的旅行偏好。"
+];
+
+var travelHumanChatTrials = travelHumanLines.map(function(line, index) {
+    return {
+        type: jsPsychHtmlKeyboardResponse,
+        stimulus: function() {
+            var visibleLines = travelHumanLines.slice(0, index + 1);
+            
+            var messagesHTML = '';
+            for (var i = 0; i < visibleLines.length; i++) {
+                var messageLine = visibleLines[i];
+                var isCurrentLine = (i === index);
+                
+                messagesHTML += `
+                    <div style="display: flex; align-items: flex-start; margin-bottom: ${i === visibleLines.length - 1 ? '0' : '25px'};">
+                        <div style="flex-shrink: 0; width: 70px; height: 70px; border-radius: 50%; overflow: hidden; border: 3px solid #FFF8DC; position: relative; margin-right: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
+                            <img src="cdw.png" alt="陈大卫" style="width: 100%; height: 100%; object-fit: cover;">
+                        </div>
+                        <div style="background: linear-gradient(135deg, #f0f4ff, #e6f0ff); padding: 22px 28px; border-radius: 22px; border-top-left-radius: 5px; max-width: 70%; box-shadow: 0 3px 12px rgba(0,0,0,0.08); ${isCurrentLine ? 'animation: fadeIn 0.8s ease;' : 'opacity: 0.95;'}">
+                            <p style="margin: 0; font-size: 22px; line-height: 1.6; color: #333;">${messageLine}</p>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            return `
+                <div style="position: relative; width: 100%; min-height: 100vh; display: flex; align-items: center; justify-content: center;">
+                    <div style="max-width: 80%; font-family: Arial, sans-serif; transform: translateY(-30px);">
+                        ${messagesHTML}
+                    </div>
+                </div>
+                <style>
+                    @keyframes fadeIn {
+                        from { opacity: 0; transform: translateY(10px); }
+                        to { opacity: 0.95; transform: translateY(0); }
+                    }
+                    .jspsych-display-element {
+                        height: 100vh !important;
+                        display: flex !important;
+                        align-items: center !important;
+                        justify-content: center !important;
+                    }
+                    body {
+                        margin: 0;
+                        overflow: hidden;
+                    }
+                </style>
+            `;
+        },
+        choices: 'NO_KEYS',
+        trial_duration: 4000,
+        data: { 
+            task: 'human_travel_chat', 
+            message_index: index,
+            current_message: line
+        }
+    };
+});
+
+var travelHumanChatSequence = {
+    timeline: travelHumanChatTrials,
+    randomize_order: false
+};
+
+// 5. 人类旅行专家分析引擎
+var travelHumanExpert = {
+    destinations: {
+        beach: [
+            { name: "马尔代夫", score: 95, reason: "世界顶级海滩，水屋体验，浮潜天堂，专家强烈推荐", budget: "高", season: "11月-4月" },
+            { name: "巴厘岛", score: 88, reason: "性价比高，文化丰富，适合蜜月，专业旅行顾问推荐", budget: "中", season: "5月-9月" },
+            { name: "普吉岛", score: 85, reason: "开发成熟，活动多样，家庭友好，经验之选", budget: "中", season: "11月-2月" }
+        ],
+        city: [
+            { name: "东京", score: 92, reason: "现代与传统完美融合，美食天堂，资深顾问推荐", budget: "中高", season: "春季秋季" },
+            { name: "巴黎", score: 90, reason: "浪漫之都，艺术氛围浓厚，旅行专家首选", budget: "高", season: "4月-6月,9月-10月" },
+            { name: "新加坡", score: 87, reason: "干净安全，适合家庭，购物便利，专业推荐", budget: "中高", season: "全年" }
+        ],
+        nature: [
+            { name: "新西兰南岛", score: 94, reason: "纯净自然，冒险运动，指环王取景地，旅行专家力荐", budget: "中高", season: "12月-2月" },
+            { name: "瑞士阿尔卑斯", score: 93, reason: "雪山湖泊，徒步天堂，冬季运动，资深顾问推荐", budget: "高", season: "夏季冬季" },
+            { name: "哥斯达黎加", score: 86, reason: "生态旅游，雨林探险，野生动物，专业推荐", budget: "中", season: "12月-4月" }
+        ],
+        culture: [
+            { name: "意大利罗马", score: 92, reason: "古罗马遗迹，文艺复兴艺术，美食，旅行专家推荐", budget: "中高", season: "4月-6月,9月-10月" },
+            { name: "日本京都", score: 89, reason: "传统日式文化，寺庙神社，怀石料理，资深顾问推荐", budget: "中", season: "春季秋季" },
+            { name: "埃及开罗", score: 85, reason: "金字塔，尼罗河，古埃及文明，专业旅行顾问推荐", budget: "中", season: "10月-4月" }
+        ]
+    }
+};
+
+// 6. 旅行类型选择（人类）
+var travelTypeSelectionHuman = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `
+        <div style="text-align: center; padding: 30px 20px; max-width: 900px; margin: 0 auto;">
+            <h3 style="color: #2c3e50; margin-bottom: 10px; font-size: 24px;">请选择您最喜欢的旅行类型</h3>
+            <p style="font-size: 18px; color: #7f8c8d; margin-bottom: 40px;">人类旅行专家将根据您的选择进行专业推荐</p>
+            
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin-bottom: 40px;">
+                <div id="option-beach" class="travel-option" style="background: white; border: 3px solid #e0e0e0; border-radius: 12px; padding: 30px; text-align: center;">
+                    <div style="font-size: 48px; margin-bottom: 20px;">🏖️</div>
+                    <h4 style="color: #2c3e50; margin-bottom: 15px; font-size: 20px;">海滩度假</h4>
+                    <p style="color: #7f8c8d; font-size: 16px; line-height: 1.5;">阳光、沙滩、海浪，享受悠闲的海滨时光</p>
+                </div>
+                
+                <div id="option-city" class="travel-option" style="background: white; border: 3px solid #e0e0e0; border-radius: 12px; padding: 30px; text-align: center;">
+                    <div style="font-size: 48px; margin-bottom: 20px;">🏙️</div>
+                    <h4 style="color: #2c3e50; margin-bottom: 15px; font-size: 20px;">城市观光</h4>
+                    <p style="color: #7f8c8d; font-size: 16px; line-height: 1.5;">探索都市风光、购物美食、文化体验</p>
+                </div>
+                
+                <div id="option-nature" class="travel-option" style="background: white; border: 3px solid #e0e0e0; border-radius: 12px; padding: 30px; text-align: center;">
+                    <div style="font-size: 48px; margin-bottom: 20px;">🏔️</div>
+                    <h4 style="color: #2c3e50; margin-bottom: 15px; font-size: 20px;">自然探险</h4>
+                    <p style="color: #7f8c8d; font-size: 16px; line-height: 1.5;">山川徒步、野生动物、户外冒险</p>
+                </div>
+                
+                <div id="option-culture" class="travel-option" style="background: white; border: 3px solid #e0e0e0; border-radius: 12px; padding: 30px; text-align: center;">
+                    <div style="font-size: 48px; margin-bottom: 20px;">🏛️</div>
+                    <h4 style="color: #2c3e50; margin-bottom: 15px; font-size: 20px;">文化体验</h4>
+                    <p style="color: #7f8c8d; font-size: 16px; line-height: 1.5;">历史古迹、艺术博物馆、传统活动</p>
+                </div>
+            </div>
+            
+            <input type="hidden" id="selected-travel-type" value="">
+            
+            <div style="background: #f8f9fa; padding: 20px; border-radius: 10px; margin-bottom: 30px;">
+                <p id="selection-feedback" style="font-size: 18px; color: #3498db; margin: 0; font-weight: bold;">
+                    请点击上方选项进行选择
+                </p>
+            </div>
+        </div>
+    `,
+    choices: ['继续'],
+    data: { task: 'travel_type_selection_human' },
+    on_load: function() {
+        const options = document.querySelectorAll('.travel-option');
+        const hiddenInput = document.getElementById('selected-travel-type');
+        const feedback = document.getElementById('selection-feedback');
+        
+        options.forEach(option => {
+            option.addEventListener('click', function() {
+                options.forEach(opt => {
+                    opt.classList.remove('selected');
+                    opt.style.borderColor = '#e0e0e0';
+                    opt.style.backgroundColor = 'white';
+                });
+                
+                this.classList.add('selected');
+                this.style.borderColor = '#3498db';
+                this.style.backgroundColor = '#f0f8ff';
+                
+                let type = '';
+                let typeName = '';
+                
+                if (this.id === 'option-beach') {
+                    type = 'beach';
+                    typeName = '海滩度假';
+                } else if (this.id === 'option-city') {
+                    type = 'city';
+                    typeName = '城市观光';
+                } else if (this.id === 'option-nature') {
+                    type = 'nature';
+                    typeName = '自然探险';
+                } else if (this.id === 'option-culture') {
+                    type = 'culture';
+                    typeName = '文化体验';
+                }
+                
+                hiddenInput.value = type;
+                feedback.textContent = `已选择：${typeName}`;
+                feedback.style.color = '#27ae60';
+                
+                userTravelData.travelType = type;
+                console.log("选择的旅行类型:", type);
+            });
+        });
+        
+        const continueButton = document.querySelector('.jspsych-btn');
+        if (continueButton) {
+            continueButton.style.fontSize = '18px';
+            continueButton.style.padding = '15px 40px';
+            continueButton.style.background = 'linear-gradient(135deg, #3498db, #2980b9)';
+            continueButton.style.color = 'white';
+            continueButton.style.border = 'none';
+            continueButton.style.borderRadius = '8px';
+        }
+    },
+    on_finish: function(data) {
+        const selectedType = userTravelData.travelType;
+        if (!selectedType) {
+            alert('请选择旅行类型后再继续！');
+            return false;
+        }
+        
+        data.travel_type = selectedType;
+        console.log("旅行类型已保存:", selectedType);
+    }
+};
+
+// 7. 预算选择（人类）
+var budgetSelectionHuman = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: function() {
+        const travelType = userTravelData.travelType;
+        const typeNames = {
+            beach: "海滩度假",
+            city: "城市观光",
+            nature: "自然探险",
+            culture: "文化体验"
+        };
+        
+        return `
+            <div style="text-align: center; padding: 30px 20px; max-width: 900px; margin: 0 auto;">
+                <h3 style="color: #2c3e50; margin-bottom: 10px; font-size: 24px;">请选择您的旅行预算</h3>
+                <p style="font-size: 18px; color: #3498db; margin-bottom: 10px; font-weight: bold;">
+                    旅行类型：${typeNames[travelType] || travelType}
+                </p>
+                <p style="font-size: 16px; color: #7f8c8d; margin-bottom: 40px;">人类旅行专家将根据您的预算进行专业规划</p>
+                
+                <div style="display: flex; flex-direction: column; gap: 20px; margin-bottom: 40px;">
+                    <div id="budget-low" class="travel-option" style="background: white; border: 3px solid #e0e0e0; border-radius: 12px; padding: 25px; text-align: center;">
+                        <div style="display: flex; align-items: center; justify-content: center; gap: 20px;">
+                            <div style="font-size: 36px;">💰</div>
+                            <div style="text-align: left; flex: 1;">
+                                <h4 style="color: #2c3e50; margin-bottom: 10px; font-size: 20px;">经济型</h4>
+                                <p style="color: #7f8c8d; font-size: 16px; margin: 0;">注重性价比，预算有限，合理规划花费</p>
+                            </div>
+                            <div style="font-size: 20px; color: #27ae60; font-weight: bold;">低预算</div>
+                        </div>
+                    </div>
+                    
+                    <div id="budget-medium" class="travel-option" style="background: white; border: 3px solid #e0e0e0; border-radius: 12px; padding: 25px; text-align: center;">
+                        <div style="display: flex; align-items: center; justify-content: center; gap: 20px;">
+                            <div style="font-size: 36px;">💵</div>
+                            <div style="text-align: left; flex: 1;">
+                                <h4 style="color: #2c3e50; margin-bottom: 10px; font-size: 20px;">舒适型</h4>
+                                <p style="color: #7f8c8d; font-size: 16px; margin: 0;">适中预算，平衡体验与花费，追求舒适体验</p>
+                            </div>
+                            <div style="font-size: 20px; color: #f39c12; font-weight: bold;">中等预算</div>
+                        </div>
+                    </div>
+                    
+                    <div id="budget-high" class="travel-option" style="background: white; border: 3px solid #e0e0e0; border-radius: 12px; padding: 25px; text-align: center;">
+                        <div style="display: flex; align-items: center; justify-content: center; gap: 20px;">
+                            <div style="font-size: 36px;">💎</div>
+                            <div style="text-align: left; flex: 1;">
+                                <h4 style="color: #2c3e50; margin-bottom: 10px; font-size: 20px;">豪华型</h4>
+                                <p style="color: #7f8c8d; font-size: 16px; margin: 0;">高预算，追求高品质体验，享受奢华服务</p>
+                            </div>
+                            <div style="font-size: 20px; color: #e74c3c; font-weight: bold;">高预算</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <input type="hidden" id="selected-budget" value="">
+                
+                <div style="background: #f8f9fa; padding: 20px; border-radius: 10px; margin-bottom: 30px;">
+                    <p id="budget-feedback" style="font-size: 18px; color: #3498db; margin: 0; font-weight: bold;">
+                        请点击上方选项选择预算范围
+                    </p>
+                </div>
+            </div>
+        `;
+    },
+    choices: ['继续'],
+    data: { task: 'budget_selection_human' },
+    on_load: function() {
+        const options = document.querySelectorAll('.travel-option');
+        const hiddenInput = document.getElementById('selected-budget');
+        const feedback = document.getElementById('budget-feedback');
+        
+        options.forEach(option => {
+            option.addEventListener('click', function() {
+                options.forEach(opt => {
+                    opt.classList.remove('selected');
+                    opt.style.borderColor = '#e0e0e0';
+                    opt.style.backgroundColor = 'white';
+                });
+                
+                this.classList.add('selected');
+                this.style.borderColor = '#3498db';
+                this.style.backgroundColor = '#f0f8ff';
+                
+                let budget = '';
+                let budgetName = '';
+                
+                if (this.id === 'budget-low') {
+                    budget = 'low';
+                    budgetName = '经济型';
+                } else if (this.id === 'budget-medium') {
+                    budget = 'medium';
+                    budgetName = '舒适型';
+                } else if (this.id === 'budget-high') {
+                    budget = 'high';
+                    budgetName = '豪华型';
+                }
+                
+                hiddenInput.value = budget;
+                feedback.textContent = `已选择：${budgetName}`;
+                feedback.style.color = '#27ae60';
+                
+                userTravelData.budget = budget;
+                console.log("选择的预算:", budget);
+            });
+        });
+        
+        const continueButton = document.querySelector('.jspsych-btn');
+        if (continueButton) {
+            continueButton.style.fontSize = '18px';
+            continueButton.style.padding = '15px 40px';
+            continueButton.style.background = 'linear-gradient(135deg, #3498db, #2980b9)';
+            continueButton.style.color = 'white';
+            continueButton.style.border = 'none';
+            continueButton.style.borderRadius = '8px';
+        }
+    },
+    on_finish: function(data) {
+        const selectedBudget = userTravelData.budget;
+        if (!selectedBudget) {
+            alert('请选择预算范围后再继续！');
+            return false;
+        }
+        
+        data.budget = selectedBudget;
+        console.log("预算已保存:", selectedBudget);
+    }
+};
+
+// 8. 人类旅行专家分析中（加载界面）
+var travelHumanAnalysisTrial = {
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: function() {
+        return `
+            <div style="text-align: center; padding: 60px 20px; background: linear-gradient(135deg, #F8F8FF 0%, #F5F5F5 100%); min-height: 100vh;">
+                <div style="max-width: 800px; margin: 0 auto;">
+                    <h2 style="font-size: 28px; color: #2c3e50; margin-bottom: 20px;">旅行专家正在分析您的偏好...</h2>
+                    <p style="font-size: 18px; color: #666; margin: 20px 0 30px 0;">正在根据您的旅行类型和预算进行专业规划</p>
+                    
+                    <div style="background: white; border-radius: 12px; padding: 30px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); margin-bottom: 30px;">
+                        <div style="display: flex; align-items: center; justify-content: center; gap: 20px; margin-bottom: 25px;">
+                            <div style="width: 60px; height: 60px; border-radius: 50%; overflow: hidden; border: 2px solid #3498db; box-shadow: 0 4px 8px rgba(0,0,0,0.2);">
+                                <img src="cdw.png" alt="陈大卫" style="width: 100%; height: 100%; object-fit: cover;">
+                            </div>
+                            <div>
+                                <div style="font-size: 18px; font-weight: 600; color: #2C3E50;">陈大卫</div>
+                                <div style="font-size: 14px; color: #7F8C8D;">资深旅行顾问</div>
+                            </div>
+                        </div>
+                        
+                        <div style="margin: 25px 0;">
+                            <div style="width: 100%; height: 10px; background: #ECF0F1; border-radius: 5px; overflow: hidden;">
+                                <div id="progress-bar-travel-human" style="width: 0%; height: 100%; background: linear-gradient(90deg, #3498db, #2c3e50); border-radius: 5px;"></div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; margin-top: 10px; font-size: 14px; color: #7F8C8D;">
+                                <span>0%</span>
+                                <span id="progress-text-travel-human">分析中...</span>
+                                <span>100%</span>
+                            </div>
+                        </div>
+                        
+                        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-top: 30px;">
+                            <div style="background: #FAF0E6; padding: 15px; border-radius: 8px; text-align: center;">
+                                <div style="font-size: 14px; color: #2c3e50; margin-bottom: 5px;">目的地匹配</div>
+                                <div id="status1" style="font-size: 24px; font-weight: 700; color: #2C3E50;">...</div>
+                            </div>
+                            
+                            <div style="background: #FAF0E6; padding: 15px; border-radius: 8px; text-align: center;">
+                                <div style="font-size: 14px; color: #2c3e50; margin-bottom: 5px;">行程规划</div>
+                                <div id="status2" style="font-size: 24px; font-weight: 700; color: #2C3E50;">...</div>
+                            </div>
+                            
+                            <div style="background: #FAF0E6; padding: 15px; border-radius: 8px; text-align: center;">
+                                <div style="font-size: 14px; color: #2c3e50; margin-bottom: 5px;">优化建议</div>
+                                <div id="status3" style="font-size: 24px; font-weight: 700; color: #2C3E50;">...</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div style="background: #FAF0E6; padding: 20px; border-radius: 10px; max-width: 600px; margin: 0 auto;">
+                        <p style="margin: 0; font-size: 16px; color: #2c3e50; line-height: 1.6; text-align: center;">
+                            <strong>专家分析流程：</strong>偏好分析 → 目的地匹配 → 预算优化 → 行程规划 → 建议生成
+                        </p>
+                    </div>
+                </div>
+            </div>
+        `;
+    },
+    choices: "NO_KEYS",
+    trial_duration: 20000,
+    data: { 
+        task: 'travel_human_analysis_loading',
+        explanation_group: explanationGroup 
+    },
+    on_load: function() {
+        console.log("人类旅行专家分析加载界面开始加载");
+        console.log("用户旅行数据:", userTravelData);
+        
+        setTimeout(() => {
+            var progressBar = document.getElementById('progress-bar-travel-human');
+            var progressText = document.getElementById('progress-text-travel-human');
+            var status1 = document.getElementById('status1');
+            var status2 = document.getElementById('status2');
+            var status3 = document.getElementById('status3');
+            
+            if (progressBar && progressText && status1 && status2 && status3) {
+                let progress = 0;
+                const interval = setInterval(() => {
+                    progress += 5;
+                    if (progress <= 100) {
+                        progressBar.style.width = progress + '%';
+                        progressBar.style.transition = 'width 0.4s ease';
+                        progressText.textContent = progress + '%';
+                        
+                        if (progress >= 33 && progress < 66) {
+                            status1.textContent = '✓';
+                        } else if (progress >= 66 && progress < 90) {
+                            status2.textContent = '✓';
+                        } else if (progress >= 90) {
+                            status3.textContent = '✓';
+                        }
+                    } else {
+                        clearInterval(interval);
+                    }
+                }, 400);
+            }
+        }, 100);
+        
+        try {
+            userTravelData.companions = userTravelData.companions || [];
+            userTravelData.seasons = userTravelData.seasons || [];
+            userTravelData.activities = userTravelData.activities || [];
+            
+            console.log("执行人类旅行专家分析，完整数据:", userTravelData);
+            console.log("旅行类型:", userTravelData.travelType);
+            console.log("预算偏好:", userTravelData.budget);
+            
+            var travelResult = travelHumanExpert.destinations[userTravelData.travelType] || travelHumanExpert.destinations.city;
+            console.log("人类旅行专家分析结果:", travelResult);
+            
+            window.tempTravelHumanResult = travelResult;
+            userTravelData.travelResult = travelResult;
+            
+        } catch (error) {
+            console.error("人类旅行专家分析错误:", error);
+            window.tempTravelHumanResult = {
+                recommendations: [],
+                analysis: "分析过程中出现错误",
+                matchScore: 0,
+                userProfile: "错误"
+            };
+        }
+    }
+};
+
+// 9. 旅行返现优惠选择弹窗（人类）
+var travelHumanCashbackPopup = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: function() {
+        return `
+            <div id="cashback-modal-travel-human" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.5); z-index: 9999; display: flex; justify-content: center; align-items: center;">
+                <div style="background: white; width: 550px; max-width: 90%; border-radius: 15px; box-shadow: 0 15px 50px rgba(0,0,0,0.25); overflow: hidden; border: 2px solid #3498db;">
+                    <div style="background: linear-gradient(135deg, #3498db, #2c3e50); color: white; padding: 25px 30px; text-align: center;">
+                        <div style="font-size: 60px; margin-bottom: 10px;">🎉</div>
+                        <h2 style="margin: 0; font-size: 26px; font-weight: 700;">Tripaway 专属优惠</h2>
+                        <p style="margin: 10px 0 0 0; opacity: 0.9; font-size: 18px;">旅行专家已为您创建推荐目的地列表</p>
+                    </div>
+                    
+                    <div style="padding: 30px;">
+                        <div style="background: #FAF0E6; padding: 20px; border-radius: 10px; margin-bottom: 25px; border-left: 4px solid #3498db;">
+                            <p style="font-size: 18px; line-height: 1.6; color: #2c3e50; margin: 0;">
+                                <strong>专家特别提醒：</strong>在最终查看目的地列表之前，我们为您准备了特别优惠！
+                            </p>
+                        </div>
+                        
+                        <p style="font-size: 18px; line-height: 1.6; color: #333; margin-bottom: 25px;">
+                            <strong>如果您今天预订假期，可以享受以下返现优惠：</strong>
+                        </p>
+                        
+                        <div style="margin: 25px 0;">
+                            <div id="option-now-travel-human" style="margin-bottom: 15px; padding: 20px; border: 2px solid #e0e0e0; border-radius: 12px; cursor: pointer; transition: all 0.3s; background: white;">
+                                <div style="display: flex; align-items: center; gap: 15px;">
+                                    <div style="width: 50px; height: 50px; background: linear-gradient(135deg, #3498db, #2c3e50); border-radius: 10px; display: flex; align-items: center; justify-content: center;">
+                                        <span style="color: white; font-size: 24px;">⚡</span>
+                                    </div>
+                                    <div style="flex: 1;">
+                                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                                            <h3 style="margin: 0; color: #333; font-size: 20px; font-weight: 700;">立即获得 430元 返现</h3>
+                                        </div>
+                                    </div>
+                                    <input type="radio" id="now_travel_human" name="cashback_travel_human" value="now" style="width: 20px; height: 20px;">
+                                </div>
+                            </div>
+                            
+                            <div id="option-later-travel-human" style="padding: 20px; border: 2px solid #e0e0e0; border-radius: 12px; cursor: pointer; transition: all 0.3s; background: white;">
+                                <div style="display: flex; align-items: center; gap: 15px;">
+                                    <div style="width: 50px; height: 50px; background: linear-gradient(135deg, #2C3E50, #34495E); border-radius: 10px; display: flex; align-items: center; justify-content: center;">
+                                        <span style="color: white; font-size: 24px;">📅</span>
+                                    </div>
+                                    <div style="flex: 1;">
+                                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                                            <h3 style="margin: 0; color: #333; font-size: 20px; font-weight: 700;">4周后获得 540元 返现</h3>
+                                        </div>
+                                    </div>
+                                    <input type="radio" id="later_travel_human" name="cashback_travel_human" value="later" style="width: 20px; height: 20px;">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div style="background: #F5F5F5; padding: 20px 30px; display: flex; justify-content: center; border-top: 1px solid #e0e0e0;">
+                        <button id="select-button-travel-human" style="background: linear-gradient(135deg, #3498db, #2c3e50); color: white; border: none; padding: 15px 40px; border-radius: 8px; font-size: 18px; font-weight: 700; cursor: pointer; transition: all 0.3s; opacity: 0.5; min-width: 200px;" disabled>
+                            确认选择
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+    },
+    choices: [],
+    button_label: null,
+    trial_duration: null,
+    response_ends_trial: true,
+    data: { 
+        task: 'travel_human_cashback_selection',
+        explanation_group: explanationGroup 
+    },
+    on_load: function() {
+        console.log("人类旅行返现优惠弹窗加载");
+        
+        setTimeout(() => {
+            const optionNow = document.getElementById('option-now-travel-human');
+            const optionLater = document.getElementById('option-later-travel-human');
+            const radioNow = document.getElementById('now_travel_human');
+            const radioLater = document.getElementById('later_travel_human');
+            const selectButton = document.getElementById('select-button-travel-human');
+            
+            function updateSelection() {
+                if (radioNow.checked) {
+                    optionNow.style.borderColor = '#3498db';
+                    optionNow.style.background = '#FAF0E6';
+                    optionLater.style.borderColor = '#e0e0e0';
+                    optionLater.style.background = 'white';
+                } else if (radioLater.checked) {
+                    optionLater.style.borderColor = '#3498db';
+                    optionLater.style.background = '#FAF0E6';
+                    optionNow.style.borderColor = '#e0e0e0';
+                    optionNow.style.background = 'white';
+                }
+                
+                selectButton.disabled = !(radioNow.checked || radioLater.checked);
+                selectButton.style.opacity = selectButton.disabled ? '0.5' : '1';
+                selectButton.style.transform = selectButton.disabled ? 'none' : 'scale(1.05)';
+            }
+            
+            optionNow.addEventListener('click', function() {
+                radioNow.checked = true;
+                updateSelection();
+            });
+            
+            optionLater.addEventListener('click', function() {
+                radioLater.checked = true;
+                updateSelection();
+            });
+            
+            radioNow.addEventListener('click', updateSelection);
+            radioLater.addEventListener('click', updateSelection);
+            
+            selectButton.addEventListener('click', function() {
+                if (radioNow.checked) {
+                    window.travelHumanCashbackSelection = 'now';
+                    console.log("选择了：立即获得430元返现");
+                } else if (radioLater.checked) {
+                    window.travelHumanCashbackSelection = 'later';
+                    console.log("选择了：4周内获得540元返现");
+                }
+                
+                jsPsych.finishTrial();
+            });
+            
+            selectButton.addEventListener('mouseenter', function() {
+                if (!this.disabled) {
+                    this.style.transform = 'scale(1.1)';
+                }
+            });
+            
+            selectButton.addEventListener('mouseleave', function() {
+                if (!this.disabled) {
+                    this.style.transform = 'scale(1.05)';
+                }
+            });
+        }, 100);
+    },
+    on_finish: function(data) {
+        data.cashback_choice = window.travelHumanCashbackSelection || null;
+        userTravelData.cashbackChoice = window.travelHumanCashbackSelection;
+        console.log("人类旅行返现选择:", window.travelHumanCashbackSelection);
+        
+        delete window.travelHumanCashbackSelection;
+    }
+};
+
+// 10. 旅行情境时间距离感知（人类）
+var travelHumanTimeDistanceQuestion = {
+    type: jsPsychSurveyHtmlForm,
+    preamble: `
+        <div style="text-align: center; margin-bottom: 30px;">
+            <h3 style="font-size: 22px; color: #2c3e50;">时间感知问题</h3>
+            <p style="font-size: 18px; line-height: 1.6; color: #333;">
+                当你在<b style="color:#e74c3c;">立即获得430元返现</b>和<b style="color:#e74c3c;">4周后获得540元返现</b>之间做选择时，<br>
+                你觉得4周的时间，距离当下的心理感受有多远？
+            </p>
+        </div>
+    `,
+    html: `
+        <div style="text-align: center; padding: 20px 0; background: #FAF0E6; border-radius: 12px; padding: 30px;">
+            <div style="display: flex; justify-content: space-between; max-width: 600px; margin: 0 auto 30px auto;">
+                <span style="font-weight: bold; color: #2c3e50; font-size: 18px;">近</span>
+                <span style="font-weight: bold; color: #2c3e50; font-size: 18px;">远</span>
+            </div>
+            
+            <div style="display: flex; justify-content: space-between; align-items: center; max-width: 600px; margin: 0 auto;">
+                <div style="display: flex; flex-direction: column; align-items: center;">
+                    <input type="radio" name="time_distance_travel_human" id="distance1_travel_human" value="1" required>
+                    <label for="distance1_travel_human" style="margin-top: 8px; font-size: 20px; font-weight: bold; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 50%; cursor: pointer; transition: all 0.3s;">1</label>
+                </div>
+                
+                <div style="display: flex; flex-direction: column; align-items: center;">
+                    <input type="radio" name="time_distance_travel_human" id="distance2_travel_human" value="2">
+                    <label for="distance2_travel_human" style="margin-top: 8px; font-size: 20px; font-weight: bold; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 50%; cursor: pointer; transition: all 0.3s;">2</label>
+                </div>
+                
+                <div style="display: flex; flex-direction: column; align-items: center;">
+                    <input type="radio" name="time_distance_travel_human" id="distance3_travel_human" value="3">
+                    <label for="distance3_travel_human" style="margin-top: 8px; font-size: 20px; font-weight: bold; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 50%; cursor: pointer; transition: all 0.3s;">3</label>
+                </div>
+                
+                <div style="display: flex; flex-direction: column; align-items: center;">
+                    <input type="radio" name="time_distance_travel_human" id="distance4_travel_human" value="4">
+                    <label for="distance4_travel_human" style="margin-top: 8px; font-size: 20px; font-weight: bold; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 50%; cursor: pointer; transition: all 0.3s;">4</label>
+                </div>
+                
+                <div style="display: flex; flex-direction: column; align-items: center;">
+                    <input type="radio" name="time_distance_travel_human" id="distance5_travel_human" value="5">
+                    <label for="distance5_travel_human" style="margin-top: 8px; font-size: 20px; font-weight: bold; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 50%; cursor: pointer; transition: all 0.3s;">5</label>
+                </div>
+                
+                <div style="display: flex; flex-direction: column; align-items: center;">
+                    <input type="radio" name="time_distance_travel_human" id="distance6_travel_human" value="6">
+                    <label for="distance6_travel_human" style="margin-top: 8px; font-size: 20px; font-weight: bold; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 50%; cursor: pointer; transition: all 0.3s;">6</label>
+                </div>
+                
+                <div style="display: flex; flex-direction: column; align-items: center;">
+                    <input type="radio" name="time_distance_travel_human" id="distance7_travel_human" value="7">
+                    <label for="distance7_travel_human" style="margin-top: 8px; font-size: 20px; font-weight: bold; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 50%; cursor: pointer; transition: all 0.3s;">7</label>
+                </div>
+            </div>
+            
+            <div style="max-width: 580px; margin: 10px auto 30px auto; position: relative; height: 4px;">
+                <div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(to right, #3498db, #2c3e50); border-radius: 2px;"></div>
+            </div>
+            
+            <div style="max-width: 600px; margin: 0 auto; padding: 15px; background: white; border-radius: 8px; border: 2px solid #3498db;">
+                <p style="margin: 0; font-size: 16px; color: #2c3e50; text-align: center; line-height: 1.6;">
+                    💡 请根据你对"4周时间"的主观感受进行评分，<br>
+                    1表示感觉很近，7表示感觉很远
+                </p>
+            </div>
+        </div>
+    `,
+    button_label: "提交评分",
+    data: { 
+        task: 'travel_human_time_distance_perception',
+        explanation_group: explanationGroup 
+    },
+    on_load: function() {
+        setTimeout(() => {
+            document.querySelector('button').style.fontSize = '18px';
+            document.querySelector('button').style.background = 'linear-gradient(135deg, #3498db, #2c3e50)';
+            document.querySelector('button').style.color = 'white';
+            
+            const radioButtons = document.querySelectorAll('input[name="time_distance_travel_human"]');
+            radioButtons.forEach(radio => {
+                radio.addEventListener('click', function() {
+                    document.querySelectorAll('input[name="time_distance_travel_human"] + label').forEach(label => {
+                        label.style.color = '#333';
+                        label.style.background = 'transparent';
+                        label.style.border = 'none';
+                        label.style.fontWeight = 'bold';
+                    });
+                    
+                    const selectedLabel = document.querySelector(`label[for="${this.id}"]`);
+                    if (selectedLabel) {
+                        selectedLabel.style.color = 'white';
+                        selectedLabel.style.background = '#3498db';
+                        selectedLabel.style.border = '2px solid #2c3e50';
+                        selectedLabel.style.transform = 'scale(1.2)';
+                    }
+                });
+            });
+        }, 100);
+    },
+    on_finish: function(data) {
+        userTravelData.timeDistanceRating = parseInt(data.response.time_distance_travel_human);
+        console.log("人类旅行时间距离感知评分:", userTravelData.timeDistanceRating);
+        
+        data.time_distance_rating = userTravelData.timeDistanceRating;
+    }
+};
+
+// 辅助函数：获取人类旅行专家推荐
+function getTravelHumanRecommendations(type, budget) {
+    const allDestinations = {
+        beach: [
+            { name: "马尔代夫", score: 95, reason: "世界顶级海滩，私人水屋体验，浮潜天堂，专家强烈推荐", budget: "高", season: "11月-4月" },
+            { name: "巴厘岛", score: 88, reason: "性价比高，文化丰富，适合蜜月，专业旅行顾问推荐", budget: "中", season: "5月-9月" },
+            { name: "普吉岛", score: 85, reason: "开发成熟，活动多样，家庭友好，经验之选", budget: "中", season: "11月-2月" }
+        ],
+        city: [
+            { name: "东京", score: 95, reason: "现代与传统完美融合，美食天堂，奢侈品购物，资深顾问推荐", budget: "高", season: "春季秋季" },
+            { name: "巴黎", score: 92, reason: "浪漫之都，艺术氛围浓厚，高端购物体验，旅行专家首选", budget: "高", season: "4月-6月,9月-10月" },
+            { name: "新加坡", score: 88, reason: "干净安全，适合家庭，购物便利，豪华酒店，专业推荐", budget: "中高", season: "全年" },
+            { name: "迪拜", score: 90, reason: "奢华体验，现代建筑，免税购物，专家力荐", budget: "高", season: "11月-3月" },
+            { name: "纽约", score: 91, reason: "世界之都，百老汇，顶级购物，米其林餐厅，资深顾问推荐", budget: "高", season: "4月-6月,9月-10月" }
+        ],
+        nature: [
+            { name: "新西兰南岛", score: 94, reason: "纯净自然，冒险运动，指环王取景地，旅行专家力荐", budget: "中高", season: "12月-2月" },
+            { name: "瑞士阿尔卑斯", score: 93, reason: "雪山湖泊，徒步天堂，冬季运动，资深顾问推荐", budget: "高", season: "夏季冬季" },
+            { name: "哥斯达黎加", score: 86, reason: "生态旅游，雨林探险，野生动物，专业推荐", budget: "中", season: "12月-4月" }
+        ],
+        culture: [
+            { name: "意大利罗马", score: 92, reason: "古罗马遗迹，文艺复兴艺术，美食，旅行专家推荐", budget: "中高", season: "4月-6月,9月-10月" },
+            { name: "日本京都", score: 89, reason: "传统日式文化，寺庙神社，怀石料理，资深顾问推荐", budget: "中", season: "春季秋季" },
+            { name: "埃及开罗", score: 85, reason: "金字塔，尼罗河，古埃及文明，专业旅行顾问推荐", budget: "中", season: "10月-4月" }
+        ]
+    };
+    
+    let destinations = allDestinations[type] || allDestinations.city;
+    
+    if (budget === 'high') {
+        destinations = [...destinations].sort((a, b) => {
+            const budgetValue = { "高": 3, "中高": 2, "中": 1 };
+            return (budgetValue[b.budget] || 0) - (budgetValue[a.budget] || 0);
+        });
+    } else if (budget === 'low') {
+        destinations = [...destinations].sort((a, b) => {
+            const budgetValue = { "高": 1, "中高": 2, "中": 3 };
+            return (budgetValue[b.budget] || 0) - (budgetValue[a.budget] || 0);
+        });
+    }
+    
+    return destinations.slice(0, 3);
+}
+
+// 11. 显示人类旅行专家分析结果
+var showTravelHumanResultsTrial = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: function() {
+        const travelType = userTravelData.travelType || 'city';
+        const budget = userTravelData.budget || 'high';
+        
+        console.log("生成人类旅行结果页面 - 旅行类型:", travelType, "预算:", budget);
+        
+        const recommendations = getTravelHumanRecommendations(travelType, budget);
+        
+        let matchScore = 85;
+        if (budget === 'high') matchScore = 92;
+        else if (budget === 'medium') matchScore = 88;
+        
+        const typeNames = {
+            beach: "海滩度假",
+            city: "城市观光", 
+            nature: "自然探险",
+            culture: "文化体验"
+        };
+        
+        const budgetNames = {
+            low: "经济型",
+            medium: "舒适型", 
+            high: "豪华型"
+        };
+        
+        const analysis = `
+            <h3 style="color: #2c3e50; margin-top: 0; font-size: 22px;">📊 旅行专家基于您的偏好分析</h3>
+            <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin: 15px 0;">
+                <p style="font-size: 16px; margin: 5px 0;"><strong>旅行类型：</strong>${typeNames[travelType]}</p>
+                <p style="font-size: 16px; margin: 5px 0;"><strong>预算偏好：</strong>${budgetNames[budget]}</p>
+                <p style="font-size: 16px; margin: 5px 0;"><strong>专家匹配度：</strong>${matchScore}%</p>
+            </div>
+            <p style="font-size: 16px; color: #2c3e50; line-height: 1.6;">
+                基于您的${typeNames[travelType]}偏好和${budgetNames[budget]}预算，人类旅行专家已为您精心筛选出最适合的目的地。
+                以下推荐结合了专业经验、季节性因素和独特的旅行体验。
+            </p>
+        `;
+        
+        return `
+            <div style="max-width: 900px; margin: 0 auto; padding: 20px; font-family: Arial, sans-serif;">
+                <div style="background: linear-gradient(135deg, #3498db, #2c3e50); 
+                          color: white; padding: 30px; border-radius: 15px; margin-bottom: 30px; text-align: center;">
+                    <h1 style="margin: 0; font-size: 32px; font-weight: 800;">✨ 旅行专家推荐报告</h1>
+                    <p style="margin: 10px 0 0 0; opacity: 0.9; font-size: 20px;">基于您的个性化偏好专家定制</p>
+                </div>
+                
+                <div style="background: white; padding: 25px; border-radius: 12px; margin-bottom: 30px; box-shadow: 0 5px 15px rgba(0,0,0,0.08);">
+                    ${analysis}
+                </div>
+                
+                <h2 style="color: #2c3e50; border-bottom: 3px solid #3498db; padding-bottom: 12px; font-size: 28px; margin-bottom: 25px;">🏆 专家推荐目的地</h2>
+                
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 25px; margin-bottom: 40px;">
+                    ${recommendations.map((dest, index) => `
+                        <div style="background: white; border-radius: 12px; padding: 25px; box-shadow: 0 5px 15px rgba(0,0,0,0.08); transition: transform 0.3s;">
+                            <div style="text-align: center; margin-bottom: 20px;">
+                                <div style="font-size: 40px; margin-bottom: 15px;">${["🥇", "🥈", "🥉"][index] || "🏅"}</div>
+                                <h3 style="margin: 0 0 10px 0; color: #2c3e50; font-size: 22px; font-weight: 700;">${dest.name}</h3>
+                                <div style="display: inline-block; background: #3498db; color: white; padding: 5px 15px; border-radius: 20px; font-size: 14px; font-weight: 600;">
+                                    专家评分：${dest.score}/100
+                                </div>
+                            </div>
+                            
+                            <div style="margin-bottom: 20px;">
+                                <div style="font-size: 16px; color: #2c3e50; font-weight: 600; margin-bottom: 10px;">✨ 专家推荐理由：</div>
+                                <p style="margin: 0; color: #666; font-size: 15px; line-height: 1.6;">${dest.reason}</p>
+                            </div>
+                            
+                            <div style="background: #f8f9fa; padding: 15px; border-radius: 8px;">
+                                <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                                    <span style="font-size: 14px; color: #7f8c8d;">预算匹配</span>
+                                    <span style="font-size: 16px; color: ${budget === 'high' ? '#e74c3c' : budget === 'medium' ? '#f39c12' : '#27ae60'}; font-weight: 700;">${dest.budget}</span>
+                                </div>
+                                <div style="display: flex; justify-content: space-between;">
+                                    <span style="font-size: 14px; color: #7f8c8d;">最佳季节</span>
+                                    <span style="font-size: 16px; color: #3498db; font-weight: 700;">${dest.season}</span>
+                                </div>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+                
+                <div style="text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee;">
+                    <p style="color: #888; font-size: 16px;">感谢参与旅行专家偏好分析！</p>
+                </div>
+            </div>
+        `;
+    },
+    choices: ['继续下一步'],
+    data: { task: 'travel_human_analysis_results' },
+    on_start: function() {
+        console.log("显示人类旅行专家结果页面");
+        console.log("用户旅行数据:", userTravelData);
+        
+        jsPsych.data.addProperties({
+            travelHumanType: userTravelData.travelType,
+            travelHumanBudget: userTravelData.budget,
+            travelHumanTimestamp: Date.now()
+        });
+    },
+    on_finish: function() {
+        console.log("人类旅行结果页面完成，用户选择已确认");
+    }
+};
+
+// =============== 行为解释倾向测试问卷 ===============
+// (保持不变，使用原来的behaviorExplanationInstructions, behaviorPageTrials, behaviorCompletion)
+
+var behaviorExplanationInstructions = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `
+        <div style="max-width: 800px; margin: 0 auto; padding: 30px 20px; text-align: center;">
+            <h2 style="color: #333; margin-bottom: 30px; font-size: 30px;">行为识别量表</h2>
+            
+            <div style="background: #f8f9fa; padding: 25px; border-radius: 10px; margin-bottom: 30px; text-align: left;">
+                <p style="font-size: 20px; line-height: 1.6; color: #444; margin-bottom: 20px;">
+                    <strong>尊敬的先生/女士，您好！</strong>
+                </p>
+                
+                <p style="font-size: 18px; line-height: 1.8; color: #555; margin-bottom: 20px;">
+                    下面是一个行为解释倾向测试问卷，您的任务是从a、b两个选项中选出您觉得最能描述这种行为的选项。
+                </p>
+                
+                <p style="font-size: 18px; line-height: 1.6; color: #555; margin-bottom: 20px;">
+                    <strong>答案没有对错之分。</strong>
+                </p>
+                
+            </div>
+            
+            <div style="background: #e8f5e8; padding: 20px; border-radius: 8px; margin-top: 25px; text-align: center;">
+                <p style="margin: 0; font-size: 18px; color: #2e7d32;">
+                    <strong>温馨提示：</strong>问卷共有12题，分为2页，每页6题。
+                </p>
+            </div>
+        </div>
+    `,
+    choices: ['开始问卷'],
+    post_trial_gap: 500,
+    data: { task: 'behavior_explanation_instructions' }
+};
+
+var behaviorQuestions = [
+    { behavior: "打扫房间", options: ["表明自己爱清洁", "用扫帚或吸尘器打扫"] },
+    { behavior: "油漆房间", options: ["用刷子刷油漆", "使房间看起来更加新些"] },
+    { behavior: "付房租", options: ["维持自己居住的地方", "付钱给房东"] },
+    { behavior: "照料房里的盆栽", options: ["给植物浇水", "使房间看起来更漂亮"] },
+    { behavior: "投票", options: ["影响选举结果", "在选票上签字"] },
+    { behavior: "参加考试", options: ["回答问题", "表明知识水平"] },
+    { behavior: "刷牙", options: ["防止蛀牙", "牙刷在嘴里转圈"] },
+    { behavior: "问候某人", options: ["向某人问好", "表达友好之情"] },
+    { behavior: "抵制诱惑", options: ["对诱惑说“不”", "显示道义勇气"] },
+    { behavior: "吃东西", options: ["获取营养", "填饱肚子"] },
+    { behavior: "补牙", options: ["保护牙齿", "去看牙医"] },
+    { behavior: "跟孩子谈话", options: ["教会孩子一些东西", "用简单的语言交流"] }
+];
+
+var reverseScoringQuestions = [2, 4, 6, 8, 9];
+var reverseScoringIndices = reverseScoringQuestions.map(q => q - 1);
+
+var questionsPerPage = 6;
+var totalPages = Math.ceil(behaviorQuestions.length / questionsPerPage);
+var behaviorPageTrials = [];
+
+window.behaviorAnswers = {};
+window.totalBehaviorScore = 0;
+
+for (var page = 0; page < totalPages; page++) {
+    var startIndex = page * questionsPerPage;
+    var endIndex = Math.min(startIndex + questionsPerPage, behaviorQuestions.length);
+    var pageQuestions = behaviorQuestions.slice(startIndex, endIndex);
+    
+    var questionsHTML = '';
+    for (var i = 0; i < pageQuestions.length; i++) {
+        var questionIndex = startIndex + i;
+        var question = pageQuestions[i];
+        
+        questionsHTML += `
+            <div style="margin-bottom: 35px; padding-bottom: 25px; border-bottom: ${i < pageQuestions.length - 1 ? '1px solid #eee' : 'none'};">
+                <div style="display: flex; align-items: flex-start; margin-bottom: 20px;">
+                    <span style="background: #667eea; color: white; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-right: 15px; flex-shrink: 0; font-size: 16px; font-weight: bold;">
+                        ${questionIndex + 1}
+                    </span>
+                    <p style="font-size: 20px; color: #333; font-weight: bold; margin: 0; line-height: 1.4;">
+                        "${question.behavior}"
+                    </p>
+                </div>
+                
+                <div style="margin-left: 55px;">
+                    <p style="font-size: 16px; color: #666; margin-bottom: 15px; line-height: 1.6;">请选择最能描述这种行为的选项：</p>
+                    
+                    <div style="margin-bottom: 12px;">
+                        <input type="radio" name="Q${questionIndex}" id="optionA_${page}_${i}" value="a" required>
+                        <label for="optionA_${page}_${i}" style="display: block; padding: 16px 20px; border: 2px solid #ddd; border-radius: 8px; cursor: pointer; transition: all 0.2s; margin-bottom: 8px; background-color: #f9f9f9;">
+                            <span style="font-weight: bold; color: #667eea; font-size: 16px;">A：</span>
+                            <span style="font-size: 16px; color: #333; margin-left: 10px; line-height: 1.5;">${question.options[0]}</span>
+                        </label>
+                    </div>
+                    
+                    <div>
+                        <input type="radio" name="Q${questionIndex}" id="optionB_${page}_${i}" value="b" required>
+                        <label for="optionB_${page}_${i}" style="display: block; padding: 16px 20px; border: 2px solid #ddd; border-radius: 8px; cursor: pointer; transition: all 0.2s; background-color: #f9f9f9;">
+                            <span style="font-weight: bold; color: #667eea; font-size: 16px;">B：</span>
+                            <span style="font-size: 16px; color: #333; margin-left: 10px; line-height: 1.5;">${question.options[1]}</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    var pageTrial = {
+        type: jsPsychSurveyHtmlForm,
+        preamble: `
+            <div style="max-width: 1000px; margin: 0 auto; padding-top: 40px;">
+                <h3 style="margin: 0 0 25px 0; color: #333; font-size: 26px; font-weight: bold; text-align: center;">
+                    行为识别量表
+                </h3>
+                
+                <div style="background: #f0f8ff; padding: 18px 20px; border-radius: 10px; margin-bottom: 25px; border-left: 5px solid #667eea;">
+                    <p style="margin: 0; font-size: 16px; color: #555; line-height: 1.6; text-align: center;">
+                        每题从<b style="color: #667eea;">A、B</b>两个选项中选择一个最能描述该行为的选项
+                    </p>
+                </div>
+            </div>
+        `,
+        html: `
+            <div style="max-width: 1000px; margin: 0 auto; padding: 0 20px;">
+                ${questionsHTML}
+            </div>
+        `,
+        button_label: page < totalPages - 1 ? '下一页' : '提交问卷',
+        post_trial_gap: 300,
+        data: {
+            task: 'behavior_explanation_page',
+            page_number: page + 1
+        },
+        on_load: function() {
+            setTimeout(function() {
+                var labels = document.querySelectorAll('label');
+                labels.forEach(function(label) {
+                    label.addEventListener('click', function() {
+                        var radioId = this.getAttribute('for');
+                        var radio = document.getElementById(radioId);
+                        radio.checked = true;
+                        
+                        labels.forEach(function(l) {
+                            l.style.backgroundColor = '#f9f9f9';
+                            l.style.borderColor = '#ddd';
+                        });
+                        this.style.backgroundColor = '#f0f8ff';
+                        this.style.borderColor = '#667eea';
+                    });
+                });
+            }, 100);
+        },
+        on_finish: function(data) {
+            var responses = data.response;
+            var pageScore = 0;
+            
+            for (var key in responses) {
+                if (responses.hasOwnProperty(key)) {
+                    var questionNum = parseInt(key.substring(1));
+                    var selectedOption = responses[key];
+                    
+                    window.behaviorAnswers[questionNum] = selectedOption;
+                    
+                    var isReverseScoring = reverseScoringIndices.includes(questionNum);
+                    
+                    if (isReverseScoring) {
+                        if (selectedOption === 'b') {
+                            pageScore += 1;
+                        }
+                    } else {
+                        if (selectedOption === 'a') {
+                            pageScore += 1;
+                        }
+                    }
+                }
+            }
+            
+            window.totalBehaviorScore += pageScore;
+            
+            if (page === totalPages - 1) {
+                var finalScore = 0;
+                
+                for (var q = 0; q < 25; q++) {
+                    var answer = window.behaviorAnswers[q];
+                    var isReverse = reverseScoringIndices.includes(q);
+                    
+                    if (isReverse) {
+                        if (answer === 'b') {
+                            finalScore += 1;
+                        }
+                    } else {
+                        if (answer === 'a') {
+                            finalScore += 1;
+                        }
+                    }
+                }
+                
+                window.behaviorFinalScore = finalScore;
+                userTravelData.behaviorScore = finalScore;
+                userTravelData.behaviorAnswers = window.behaviorAnswers;
+                
+                console.log("行为解释问卷完成，总分：" + finalScore);
+            }
+            
+            data.page_score = pageScore;
+            data.cumulative_score = window.totalBehaviorScore;
+        }
+    };
+    
+    behaviorPageTrials.push(pageTrial);
+}
+
+var behaviorCompletion = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: function() {
+        return `
+            <div style="text-align: center; padding: 80px 20px; max-width: 1000px; margin: 0 auto;">
+                <div style="font-size: 60px; margin-bottom: 30px; color: #4CAF50;">✓</div>
+                <h2 style="color: #333; margin-bottom: 25px; font-size: 30px;">问卷完成！</h2>
+                
+                <p style="font-size: 18px; color: #666; margin: 0 auto 35px auto; line-height: 1.6; max-width: 700px;">
+                    您的回答已成功保存，接下来将继续实验的其他部分。
+                </p>
+            </div>
+        `;
+    },
+    choices: ['继续实验'],
+    post_trial_gap: 500,
+    data: { 
+        task: 'behavior_explanation_completion'
+    },
+    on_finish: function() {
+        console.log("行为解释问卷部分结束");
+    }
+};
+
+// =============== 实验完成页面 ===============
+var experimentCompletion = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `
+        <div style="text-align: center; padding: 80px 20px; max-width: 1000px; margin: 0 auto; background: linear-gradient(135deg, #F8F8FF 0%, #F5F5F5 100%); min-height: 100vh;">
+            <div style="font-size: 80px; margin-bottom: 30px; color: #8B4513;">🎉</div>
+            <h2 style="color: #2C3E50; margin-bottom: 25px; font-size: 32px; font-weight: 800;">实验完成！</h2>
+            
+            <div style="max-width: 700px; margin: 0 auto 35px auto; padding: 30px; background: white; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); border-left: 6px solid #8B4513;">
+                <p style="font-size: 20px; color: #2C3E50; margin: 0 auto 20px auto; line-height: 1.6; text-align: center;">
+                    您已完成本次实验的所有部分，感谢您的参与和支持！
+                </p>
+                <p style="font-size: 16px; color: #7F8C8D; margin: 0 auto; line-height: 1.6; text-align: center;">
+                    您的所有实验数据已自动保存，请您下载csv文件后发送给研究人员。
+                </p>
+            </div>
+            
+            <div style="margin-top: 40px; padding-top: 25px; border-top: 1px solid #ECF0F1;">
+                <p style="font-size: 14px; color: #95A5A6; margin: 0;">
+                    如对实验有任何疑问，请联系研究人员 | 数据编号: ${Date.now().toString().slice(-6)}
+                </p>
+            </div>
+        </div>
+    `,
+    choices: ['退出实验'],
+    post_trial_gap: 500,
+    data: { task: 'experiment_completion' },
+    on_finish: function() {
+        console.log("实验全部完成");
+        console.log("旅行数据汇总:", userTravelData);
+        console.log("理财数据汇总:", userFinanceData);
+        
+        jsPsych.data.addProperties({
+            travelData: JSON.stringify(userTravelData),
+            financeData: JSON.stringify(userFinanceData),
+            explanationGroup: explanationGroup
+        });
+    }
+};
+
+// =============== 主时间线 ===============
+var timeline = [
+    Sub, 
+    Gender, 
+    Age,
+    
+    // 第一部分：AI理财专家
+    scale1_finance_ai,
+    instructions_finance_ai,
+    scenario_finance_ai,
+    financeAIChatSequence,
+    riskToleranceSelectionAI,
+    investmentHorizonSelectionAI,
+    financeAIAnalysisTrial,
+    financeAICashbackPopup,
+    financeAITimeDistanceQuestion,
+    showFinanceAIResultsTrial,
+    
+    // 问卷（放在中间）
+    behaviorExplanationInstructions,
+    ...behaviorPageTrials,
+    behaviorCompletion,
+    
+    // 第二部分：人类旅游专家
+    scale2_travel_human,
+    instructions_travel_human,
+    scenario_travel_human,
+    travelHumanChatSequence,
+    travelTypeSelectionHuman,
+    budgetSelectionHuman,
+    travelHumanAnalysisTrial,
+    travelHumanCashbackPopup,
+    travelHumanTimeDistanceQuestion,
+    showTravelHumanResultsTrial,
+    
+    experimentCompletion
+];
+
+jsPsych.run(timeline);
+</script>   
+</html>
